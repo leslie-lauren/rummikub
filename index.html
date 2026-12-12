@@ -665,6 +665,15 @@
       .toast.low {
         bottom: calc(24px + var(--sab));
       }
+      .toast.alert {
+        background: var(--brass);
+        color: #1a1408;
+        border-color: var(--ivory);
+        font-size: 16px;
+        font-weight: 900;
+        padding: 14px 22px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      }
       .overlay {
         position: fixed;
         inset: 0;
@@ -952,8 +961,9 @@
       const app = document.getElementById("app"),
         toastEl = document.getElementById("toast");
       let toastTimer = null;
-      function toast(e, t = 2600) {
+      function toast(e, t = 2600, alert = !1) {
         ((toastEl.textContent = e),
+          toastEl.classList.toggle("alert", alert),
           toastEl.classList.add("show"),
           clearTimeout(toastTimer),
           (toastTimer = setTimeout(() => toastEl.classList.remove("show"), t)));
@@ -1776,7 +1786,7 @@
           ((screen = "game"), notifyTurn("Game on — your opponent joined."));
         else if (!wasMyTurn && isMyTurn()) {
           const e = lastMoveText(committed.last);
-          notifyTurn("Your turn" + (e ? " — " + e.toLowerCase() : ""));
+          notifyTurn("Your turn" + (e ? ". " + e + "." : ""));
         } else
           wasOver ||
             "over" !== committed.phase ||
@@ -1807,7 +1817,7 @@
         } catch (e) {}
       }
       function notifyTurn(e) {
-        toast(e, 3500);
+        (toast(e, 4500, !0), chime());
         try {
           navigator.vibrate && navigator.vibrate(200);
         } catch (e) {}
@@ -1866,13 +1876,52 @@
           } catch (e) {}
         }
       }
+      // Two rising notes, played when the other player finishes a turn, joins or wins.
+      let audioCtx = null;
+      function chime() {
+        try {
+          if (!audioCtx) return;
+          "running" !== audioCtx.state && audioCtx.resume();
+          const start = audioCtx.currentTime + 0.03;
+          for (const [freq, delay] of [
+            [784, 0],
+            [1047, 0.17],
+          ]) {
+            const osc = audioCtx.createOscillator(),
+              gain = audioCtx.createGain(),
+              at = start + delay;
+            ((osc.type = "sine"),
+              (osc.frequency.value = freq),
+              gain.gain.setValueAtTime(1e-4, at),
+              gain.gain.exponentialRampToValueAtTime(0.3, at + 0.02),
+              gain.gain.exponentialRampToValueAtTime(1e-4, at + 0.5),
+              osc.connect(gain),
+              gain.connect(audioCtx.destination),
+              osc.start(at),
+              osc.stop(at + 0.55));
+          }
+        } catch (e) {}
+      }
+      // Browsers only let a page make sound once the player has tapped it, so the
+      // sound is switched on inside a tap, with a silent blip that iPhones need.
+      function unlockSound() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          (audioCtx || (audioCtx = new Ctx()), "running" !== audioCtx.state && audioCtx.resume());
+          const blip = audioCtx.createBufferSource();
+          ((blip.buffer = audioCtx.createBuffer(1, 1, 22050)),
+            blip.connect(audioCtx.destination),
+            blip.start(0));
+        } catch (e) {}
+      }
       // Phones only let a page speak once the player has tapped it, and iPhones only
       // if the first speech starts inside a tap. The countdown speaks from a timer,
       // so the first tap says a silent nothing to unlock the voice for later.
       let voicePrimed = !1;
       function primeVoice() {
         if (voicePrimed) return;
-        voicePrimed = !0;
+        ((voicePrimed = !0), unlockSound());
         try {
           if ("speechSynthesis" in window) {
             const t = new SpeechSynthesisUtterance("");
