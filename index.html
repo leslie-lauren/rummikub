@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Rummikub</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -149,6 +152,65 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
+      }
+      .alerts-btn,
+      .alerts-link {
+        font-family: inherit;
+        font-weight: 800;
+        font-size: 13px;
+        color: var(--brass);
+        background: none;
+        border: 0;
+        padding: 6px 10px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .alerts-link {
+        padding: 6px 2px;
+      }
+      .alerts-strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 6px 2px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ivory);
+        background: rgba(201, 162, 75, 0.14);
+        border-bottom: 1px solid rgba(201, 162, 75, 0.25);
+      }
+      .alerts-strip span {
+        flex: 1;
+        min-width: 0;
+      }
+      .alerts-strip .alerts-link {
+        flex: none;
+        padding: 8px 6px;
+      }
+      .alerts-x {
+        flex: none;
+        font-family: inherit;
+        font-size: 18px;
+        line-height: 1;
+        width: 34px;
+        height: 34px;
+        color: inherit;
+        opacity: 0.7;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      .steps {
+        max-width: 300px;
+        margin: 0;
+        padding-left: 22px;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.5;
+      }
+      .steps li + li {
+        margin-top: 8px;
       }
       .games-label {
         font-size: 10.5px;
@@ -1209,6 +1271,28 @@
         return !room || !room.state || "deleted" === room.state.phase;
       }
 
+      // ---- Alerts that arrive when the game is not on screen. A service worker
+      // shows them, so they come through with the page closed; the browser's push
+      // service delivers them, sent by a small server function (PUSH_URL) that the
+      // page tells about every saved change.
+      const PUSH_URL = SB_URL + "/functions/v1/rummikub-push",
+        VAPID_KEY = "rmk_vapid",
+        SYNC_KEY = "rmk_push",
+        canNotify = "Notification" in window,
+        hasWorker = "serviceWorker" in navigator,
+        canPush = canNotify && hasWorker && "PushManager" in window,
+        isIOS =
+          /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          ("MacIntel" === navigator.platform && navigator.maxTouchPoints > 1),
+        isInstalled =
+          !0 === navigator.standalone ||
+          !(!window.matchMedia || !matchMedia("(display-mode: standalone)").matches),
+        pushed = {}; // code -> newest version the service worker has already alerted for
+      let swReg = null, // the service worker, once it is running
+        pushId = null, // this device's id on the server, once it is signed up
+        syncChain = Promise.resolve(),
+        syncTimer = null;
+
       // Every game this device has joined, newest first: [{ code, player, name, seenTurn }].
       // Read from storage each time so several tabs stay in step.
       const GAMES_KEY = "rmk_games",
@@ -1221,7 +1305,7 @@
         return [];
       }
       function writeGames(list) {
-        localStorage.setItem(GAMES_KEY, JSON.stringify(list));
+        (localStorage.setItem(GAMES_KEY, JSON.stringify(list)), pushSyncSoon());
       }
       function findGame(code) {
         return readGames().find((g) => g.code === code) || null;
@@ -1489,7 +1573,9 @@
                 ? renderWaiting()
                 : "game" === screen
                   ? renderGame()
-                  : void 0;
+                  : "alerts" === screen
+                    ? renderAlertsHelp()
+                    : void 0;
       }
       // One line of the lobby's game list. rank orders the list: games waiting on
       // this player first.
@@ -1567,6 +1653,7 @@
     }
     <button class="btn" id="goCreate">New game</button>
     <button class="btn ghost" id="goJoin">Join with code</button>
+    ${alertsHTML()}
     ${games.length ? "" : '<div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>'}
   </div>`),
           games.length && (document.getElementById("gamesList").scrollTop = scroll),
@@ -1581,7 +1668,8 @@
           }),
           (document.getElementById("goJoin").onclick = () => {
             ((screen = "join"), render());
-          }));
+          }),
+          bindAlerts());
       }
       function renderNameForm(e) {
         const lastGame = readGames()[0];
@@ -1592,7 +1680,7 @@
           (document.getElementById("goBtn").onclick = async () => {
             const t = document.getElementById("nameIn").value.trim() || "Player",
               n = document.getElementById("goBtn");
-            ((n.disabled = !0), requestNotifyPermission());
+            ((n.disabled = !0), enableAlerts());
             try {
               "create" === e
                 ? await createRoom(t)
@@ -1677,7 +1765,7 @@
             n.last && "played" === n.last.kind
               ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
               : "";
-        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <div class="hdr-mid">\n        <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <div class="hdr-mid">\n        <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${alertsStripHTML()}\n    ${h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
           bindGameEvents());
         const b = document.getElementById("tableArea"),
           y = document.getElementById("rackTiles");
@@ -1798,6 +1886,7 @@
           e("backBtn") && (e("backBtn").onclick = goLobby),
           e("lobbyBtn") && (e("lobbyBtn").onclick = goLobby),
           e("deleteBtn") && (e("deleteBtn").onclick = actionDeleteGame),
+          bindAlerts(),
           e("zoomBtn") &&
             (e("zoomBtn").onclick = () => {
               bigTiles = !bigTiles;
@@ -2133,7 +2222,9 @@
           const base = version,
             next = JSON.parse(JSON.stringify(committed));
           if (!1 === change(next)) return;
+          const me = session.player;
           if (!(await sbCommit(code, base, next))) return void (await pollOnce());
+          pushNotify(code, me, base + 1);
           if (!session || session.code !== code) return;
           version === base && (setCommitted(next, base + 1), render());
         } catch (e) {
@@ -2166,8 +2257,10 @@
           const base = version;
           // A game begun before the game clock existed starts counting now.
           "playing" === e.phase && !e.startedAt && (e.startedAt = Date.now());
+          const me = session.player;
           if (!(await sbCommit(code, base, e)))
             return (toast("Out of sync — refreshing…"), void (await pollOnce(!0)));
+          pushNotify(code, me, base + 1);
           if (!session || session.code !== code) return;
           (setCommitted(e, base + 1),
             (work = null),
@@ -2209,6 +2302,7 @@
           const state = newGameState({ 1: room.state.names[1], 2: name }, 1, null);
           if (!(await sbCommit(code, room.version, state)))
             throw new Error("Someone beat you to it — try again.");
+          pushNotify(code, 2, room.version + 1);
           ((entry = { code, player: 2, name }), (joined = { state, version: room.version + 1 }));
         }
         (addGame(entry), showGame(entry, joined));
@@ -2272,7 +2366,9 @@
         deleting.add(code);
         try {
           const room = await sbGet(code);
-          isGone(room) || (await sbDelete(code)) || (await sbMarkDeleted(code, room, entry.player));
+          isGone(room) ||
+            ((await sbDelete(code)) || (await sbMarkDeleted(code, room, entry.player)),
+            pushNotify(code, entry.player, room.version + 1));
           (session && session.code === code && closeGame(!1), forgetGame(code));
         } finally {
           deleting.delete(code);
@@ -2333,11 +2429,16 @@
                   3500,
                 ),
                 (changed = !0));
-            } else if (session && session.code === code) applyToOpenGame(row, force);
-            else if (!prev || row.version > prev.version) {
-              (prev && announce(entry, prev.state, row.state),
-                (rooms[code] = { state: row.state, version: row.version }),
-                (changed = !0));
+            } else {
+              const fresh = !prev || row.version > prev.version;
+              // This device is showing the change itself, so it needs no push for it.
+              fresh && pushSeen(code, row.version);
+              if (session && session.code === code) applyToOpenGame(row, force);
+              else if (fresh) {
+                ((rooms[code] = { state: row.state, version: row.version }),
+                  prev && announce(entry, prev.state, row.state),
+                  (changed = !0));
+              }
             }
           }
           changed && ("lobby" === screen ? render() : updateBadge());
@@ -2386,11 +2487,12 @@
       function announce(entry, before, after) {
         const them = oppName(entry, after),
           mine = myTurnIn(entry, after),
-          code = entry.code;
+          code = entry.code,
+          tell = (text, myTurn) => notifyTurn(text, myTurn, code);
         "waiting" === before.phase && "waiting" !== after.phase
-          ? notifyTurn(`${them} joined game ${code}` + (mine ? " — your turn" : "."), mine)
+          ? tell(`${them} joined game ${code}` + (mine ? " — your turn" : "."), mine)
           : "over" === after.phase && "over" !== before.phase
-            ? notifyTurn(
+            ? tell(
                 after.winner === entry.player
                   ? `You won vs ${them}!`
                   : after.winner
@@ -2398,10 +2500,10 @@
                     : `Draw vs ${them}.`,
               )
             : !before.paused && after.paused
-              ? after.paused.by !== entry.player && notifyTurn(`${them} paused game ${code}.`)
+              ? after.paused.by !== entry.player && tell(`${them} paused game ${code}.`)
               : before.paused && !after.paused
-                ? notifyTurn(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""), mine)
-                : mine && !myTurnIn(entry, before) && notifyTurn(`Your turn vs ${them}`, !0);
+                ? tell(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""), mine)
+                : mine && !myTurnIn(entry, before) && tell(`Your turn vs ${them}`, !0);
       }
       // ---- The win celebration: a short reel of scenes played over the finished game.
 
@@ -2679,12 +2781,281 @@
           session.reel !== key && ((session.reel = key), updateGame(session), playReel(committed))
         );
       }
-      function requestNotifyPermission() {
+      // "on", "off" (not asked yet), "blocked", "ios" (needs the Home Screen app) or "none".
+      function alertsState() {
+        if (!canNotify) return isIOS && !isInstalled ? "ios" : "none";
+        const p = Notification.permission;
+        return "granted" === p ? "on" : "denied" === p ? "blocked" : "off";
+      }
+      function b64ToBytes(text) {
+        const plain = text.replace(/-/g, "+").replace(/_/g, "/"),
+          bin = atob(plain + "=".repeat((4 - (plain.length % 4)) % 4));
+        return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      }
+      function bytesToB64(buf) {
+        return btoa(String.fromCharCode(...new Uint8Array(buf)))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      }
+      // One request to the server function. Sent as plain text so the browser needs
+      // no permission round trip first, and finished even if the page closes.
+      async function pushCall(body) {
         try {
-          "Notification" in window &&
-            "default" === Notification.permission &&
-            Notification.requestPermission();
+          const res = await fetch(PUSH_URL, {
+            method: "POST",
+            body: JSON.stringify(body),
+            keepalive: !0,
+          });
+          return res.ok ? await res.json() : null;
+        } catch (e) {
+          return null;
+        }
+      }
+      // A change by player `by` was saved as version v: the server alerts the other
+      // player's devices, unless they report within a few seconds that they showed it.
+      function pushNotify(code, by, v) {
+        pushCall({ action: "notify", code, by, v });
+      }
+      // This device has shown version v of a game to its player.
+      function pushSeen(code, v) {
+        pushId && pushCall({ action: "seen", id: pushId, code, v });
+      }
+      // Signs this device up for alerts about every game it is in, and keeps the
+      // server's list in step as games come and go. Safe to call often: it only
+      // talks to the server when something has changed.
+      function pushSync(force) {
+        return (syncChain = syncChain.then(() => doPushSync(force)).catch(() => {}));
+      }
+      function pushSyncSoon() {
+        (clearTimeout(syncTimer), (syncTimer = setTimeout(pushSync, 600)));
+      }
+      async function doPushSync(force) {
+        if (!canPush || "on" !== alertsState()) return;
+        const reg = await swReady,
+          games = readGames().map((g) => ({ code: g.code, player: g.player }));
+        let sub = await reg.pushManager.getSubscription(),
+          key = localStorage.getItem(VAPID_KEY);
+        for (let round = 0; round < 2; round++) {
+          if (!sub) {
+            if (!key) {
+              const got = await pushCall({ action: "key" });
+              if (!got || !got.key) return;
+              localStorage.setItem(VAPID_KEY, (key = got.key));
+            }
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: !0,
+              applicationServerKey: b64ToBytes(key),
+            });
+          }
+          const sig =
+            sub.endpoint +
+            "|" +
+            games
+              .map((g) => g.code + g.player)
+              .sort()
+              .join(",");
+          let last = null;
+          try {
+            last = JSON.parse(localStorage.getItem(SYNC_KEY) || "null");
+          } catch (e) {}
+          if (!force && last && last.sig === sig && Date.now() - last.at < 216e5)
+            return void (pushId = last.id);
+          const res = await pushCall({ action: "sync", sub: sub.toJSON(), games });
+          if (!res || !res.id) return;
+          const mine =
+            sub.options && sub.options.applicationServerKey
+              ? bytesToB64(sub.options.applicationServerKey)
+              : key;
+          if (res.key && mine && res.key !== mine && !round) {
+            // The server signs with a different key now, so this sign-up can no
+            // longer be reached. Start over with the new key.
+            (await sub.unsubscribe().catch(() => {}),
+              (sub = null),
+              localStorage.setItem(VAPID_KEY, (key = res.key)));
+            continue;
+          }
+          (res.key && localStorage.setItem(VAPID_KEY, res.key),
+            (pushId = res.id),
+            localStorage.setItem(SYNC_KEY, JSON.stringify({ sig, at: Date.now(), id: res.id })));
+          return;
+        }
+      }
+      // Asks the browser for permission, which it only allows straight from a tap,
+      // then signs the device up. Resolves to "granted", "denied" or "default".
+      async function enableAlerts() {
+        if (!canNotify) return "none";
+        let p = Notification.permission;
+        if ("default" === p)
+          try {
+            p = await new Promise((done) => {
+              const asked = Notification.requestPermission(done);
+              asked && asked.then && asked.then(done, () => done("default"));
+            });
+          } catch (e) {}
+        return ("granted" === p && pushSync(!0), p);
+      }
+      // A system notification raised by the page itself.
+      function raiseAlert(title, body, code, v) {
+        const options = {
+          body,
+          tag: code ? "rmk-" + code : "rmk",
+          renotify: !0,
+          icon: "/icon-192.png",
+          data: { code: code || "", v: v || 0 },
+        };
+        try {
+          swReg
+            ? swReg.showNotification(title, options).catch(() => {})
+            : (new Notification(title, options).onclick = () => window.focus());
         } catch (e) {}
+      }
+      // The page is open but nobody is looking at it: mark the tab and, if alerts
+      // are on, raise a notification, unless a push already did for this change.
+      function showAway(text, code) {
+        document.title = "● " + text;
+        if ("on" !== alertsState()) return;
+        const v = code && rooms[code] ? rooms[code].version : 0;
+        (code && (pushed[code] || 0) >= v) || raiseAlert("Rummikub", text, code, v);
+      }
+      // Back on screen: nothing left to point at.
+      function clearAway() {
+        document.title = "Rummikub";
+        try {
+          swReg &&
+            swReg
+              .getNotifications()
+              .then((list) => list.forEach((n) => n.close()))
+              .catch(() => {});
+        } catch (e) {}
+      }
+      function openFromAlert(code) {
+        if (!findGame(code) || (session && session.code === code)) return;
+        (session && closeGame(!0), openGame(code).catch(() => render()));
+      }
+      // The lobby's line about alerts.
+      function alertsHTML() {
+        const s = alertsState();
+        return "off" === s
+          ? '<button class="alerts-btn" id="alertsBtn">Turn on turn alerts</button>'
+          : "ios" === s
+            ? '<button class="alerts-btn" id="alertsBtn">Get turn alerts on iPhone</button>'
+            : "on" === s
+              ? '<div class="note">Turn alerts are on. <button class="alerts-link" id="alertsTest">Send a test</button></div>'
+              : "blocked" === s
+                ? '<div class="note">Turn alerts are blocked. Allow notifications for this site in your browser settings to turn them on.</div>'
+                : isIOS
+                  ? '<div class="note">Turn alerts need iOS 16.4 or later.</div>'
+                  : "";
+      }
+      // In a game, until the player turns alerts on or waves the offer away.
+      function alertsStripHTML() {
+        const s = alertsState();
+        return ("off" === s || "ios" === s) && !localStorage.getItem("rmk_alerts_seen")
+          ? '<div class="alerts-strip"><span>Get an alert on your turn</span><button class="alerts-link" id="alertsBtn">Turn on</button><button class="alerts-x" id="alertsSkip" aria-label="Not now">&times;</button></div>'
+          : "";
+      }
+      function bindAlerts() {
+        const on = document.getElementById("alertsBtn"),
+          skip = document.getElementById("alertsSkip"),
+          test = document.getElementById("alertsTest");
+        (on && (on.onclick = actionAlerts),
+          skip && (skip.onclick = skipAlerts),
+          test && (test.onclick = actionTestAlert));
+      }
+      // "Not now": the offer leaves the game screen and stays in the games list.
+      function skipAlerts() {
+        try {
+          localStorage.setItem("rmk_alerts_seen", "1");
+        } catch (e) {}
+        render();
+      }
+      async function actionAlerts() {
+        if ("ios" === alertsState()) {
+          try {
+            localStorage.setItem("rmk_alerts_seen", "1");
+          } catch (e) {}
+          return (session && closeGame(!0), (screen = "alerts"), void render());
+        }
+        const p = await enableAlerts();
+        (toast(
+          "granted" === p
+            ? "Turn alerts are on for this device."
+            : "denied" === p
+              ? "Alerts are blocked. Allow notifications for this site in your browser settings."
+              : "Alerts are still off.",
+          3500,
+        ),
+          render());
+      }
+      async function actionTestAlert() {
+        await pushSync(!0);
+        let sub = null;
+        try {
+          sub = canPush && swReg ? await swReg.pushManager.getSubscription() : null;
+        } catch (e) {}
+        if (!sub)
+          return (
+            raiseAlert("Turn alerts are on", "This is how you will hear about your turn."),
+            void toast("Test alert shown. Alerts reach this device while the game is open.", 4000)
+          );
+        const res = await pushCall({ action: "test", sub: sub.toJSON() });
+        toast(
+          res && res.ok
+            ? "Test alert sent. It should pop up in a few seconds."
+            : "The test alert could not be sent. Try again in a moment.",
+          4000,
+        );
+      }
+      // Games handed over in the address by another copy of the app on this device
+      // (see renderAlertsHelp). Each is taken once, so a game left later stays gone.
+      function packGames(list) {
+        return list
+          .slice(0, 40)
+          .map((g) => g.code + g.player + encodeURIComponent(g.name || ""))
+          .join(",");
+      }
+      function importGames(packed) {
+        if (!packed) return;
+        let done = [];
+        try {
+          done = JSON.parse(localStorage.getItem("rmk_imported") || "[]");
+        } catch (e) {}
+        for (const item of packed.split(",").slice(0, 40)) {
+          const code = item.slice(0, 4),
+            player = +item[4];
+          let name = "";
+          try {
+            name = decodeURIComponent(item.slice(5)).slice(0, 14);
+          } catch (e) {}
+          if (!/^[A-Z]{4}$/.test(code) || (1 !== player && 2 !== player) || done.includes(code))
+            continue;
+          (done.push(code), findGame(code) || writeGames([...readGames(), { code, player, name }]));
+        }
+        localStorage.setItem("rmk_imported", JSON.stringify(done.slice(-200)));
+      }
+      // iPhones and iPads only deliver alerts to the Home Screen app, which starts
+      // with empty storage. While this screen is up the address carries this
+      // device's games, so an app added now picks them up on its first launch.
+      function renderAlertsHelp() {
+        const games = readGames(),
+          leave = () => {
+            (history.replaceState(null, "", location.pathname), (screen = "lobby"), render());
+          };
+        games.length &&
+          history.replaceState(null, "", "?games=" + encodeURIComponent(packGames(games)));
+        ((app.innerHTML = `<div class="lobby">
+    <div class="wordmark">Turn alerts</div>
+    <div class="note">On iPhone and iPad, alerts only reach the Home Screen app.</div>
+    <ol class="steps">
+      <li>Tap the Share button.</li>
+      <li>Choose <b>Add to Home Screen</b>.</li>
+      <li>Open Rummikub from your Home Screen and tap <b>Turn on turn alerts</b>.</li>
+    </ol>
+    ${games.length ? '<div class="note">Add it while this screen is showing to bring your games along.</div>' : ""}
+    <button class="btn ghost" id="backBtn">Back</button>
+  </div>`),
+          (document.getElementById("backBtn").onclick = leave));
       }
       // "Your turn!" in Japanese (anata no ban da yo), spoken just after the chime
       // the way an anime character would say it: the casual, friendly form of the
@@ -2740,17 +3111,13 @@
       }
       // myTurn: the news is that it is now this player's turn, which is also said
       // out loud.
-      function notifyTurn(e, myTurn) {
+      // code names the game the news is about when it is not the one on screen.
+      function notifyTurn(e, myTurn, code) {
         (toast(e, 4500, !0), chime(), myTurn && setTimeout(sayYourTurn, 450));
         try {
           navigator.vibrate && navigator.vibrate(200);
         } catch (e) {}
-        try {
-          "Notification" in window &&
-            "granted" === Notification.permission &&
-            document.hidden &&
-            new Notification("Rummikub", { body: e });
-        } catch (e) {}
+        document.hidden && showAway(e, code || (session && session.code));
       }
       let tickTimer = null;
       function updateTimerDisplay() {
@@ -2884,12 +3251,35 @@
       function stopPolling() {
         (pollTimer && clearInterval(pollTimer), (pollTimer = null), stopTicking());
       }
+      // The service worker that shows alerts. Its messages say a push arrived
+      // (refresh now) or that an alert was tapped (open that game).
+      const swReady = hasWorker
+        ? navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
+        : Promise.reject(new Error("no service worker"));
+      (swReady.then(
+        (reg) => {
+          ((swReg = reg), document.hidden || clearAway(), pushSync());
+        },
+        () => {},
+      ),
+        hasWorker &&
+          navigator.serviceWorker.addEventListener("message", (event) => {
+            const m = event.data || {};
+            "rmk-push" === m.type
+              ? (m.code && (pushed[m.code] = Math.max(pushed[m.code] || 0, m.v || 0)), pollOnce())
+              : "rmk-open" === m.type && m.code && openFromAlert(m.code);
+          }));
       (document.addEventListener("visibilitychange", () => {
-        document.hidden || pollOnce();
+        document.hidden || (clearAway(), pollOnce(), pushSync());
       }),
         (async function () {
           startPolling();
-          const active = localStorage.getItem(ACTIVE_KEY);
+          // ?game=CODE opens the game an alert was about; ?games= hands games over.
+          const params = new URLSearchParams(location.search),
+            wanted = params.get("game");
+          (importGames(params.get("games")),
+            (wanted || params.get("games")) && history.replaceState(null, "", location.pathname));
+          const active = wanted && findGame(wanted) ? wanted : localStorage.getItem(ACTIVE_KEY);
           if (active && findGame(active))
             try {
               await openGame(active);
