@@ -1,20 +1,1427 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Rummikub</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
-<style>:root{--felt:#17403b;--felt-deep:#0e2c28;--ivory:#f6efe0;--ivory-edge:#d9cfb8;--brass:#c9a24b;--brass-dim:#8a7239;--ink:#efe9da;--c-k:#2b2b2b;--c-b:#1f5fa8;--c-r:#c0392b;--c-o:#e67e22;--sat:env(safe-area-inset-top, 0px);--sab:env(safe-area-inset-bottom, 0px)}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body,html{margin:0;padding:0;height:100%;overscroll-behavior:none}body{font-family:Nunito,-apple-system,sans-serif;background:radial-gradient(120% 90% at 50% 0,rgba(255,255,255,.05),transparent 60%),radial-gradient(140% 120% at 50% 110%,var(--felt-deep) 20%,transparent 70%),var(--felt);color:var(--ink);touch-action:manipulation;user-select:none;-webkit-user-select:none}#app{display:flex;flex-direction:column;height:100dvh}.lobby{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px calc(24px) calc(24px + var(--sab))}.wordmark{font-weight:900;font-size:15px;letter-spacing:.34em;text-transform:uppercase;color:var(--brass);margin-bottom:2px}.lobby-tiles{display:flex;gap:7px;margin-bottom:18px}.lobby h1{margin:0;font-size:0}.field{width:100%;max-width:320px;background:rgba(0,0,0,.25);border:1px solid rgba(201,162,75,.35);border-radius:12px;color:var(--ink);font-family:inherit;font-weight:700;font-size:17px;padding:14px 16px;outline:0;text-align:center}.field::placeholder{color:rgba(239,233,218,.4);font-weight:600}.field.code-input{text-transform:uppercase;letter-spacing:.4em;font-weight:900;font-size:22px}.btn{font-family:inherit;font-weight:900;font-size:16px;letter-spacing:.04em;border:none;border-radius:12px;padding:15px 22px;width:100%;max-width:320px;background:var(--brass);color:#241c08;cursor:pointer}.btn:active{transform:translateY(1px)}.btn.ghost{background:0 0;color:var(--brass);border:1.5px solid var(--brass-dim)}.btn:disabled{opacity:.45}.lobby .note{font-size:13px;opacity:.55;font-weight:600;text-align:center;max-width:300px;line-height:1.5}.waiting-code{font-size:52px;font-weight:900;letter-spacing:.28em;color:var(--ivory);text-shadow:0 2px 0 rgba(0,0,0,.4);padding-left:.28em}.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}header{padding:calc(10px + var(--sat)) 14px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(201,162,75,.25);background:rgba(0,0,0,.18)}.hdr-left{display:flex;flex-direction:column;gap:1px}.hdr-room{font-size:11px;font-weight:800;letter-spacing:.22em;color:var(--brass)}.hdr-turn{font-size:15px;font-weight:900}.hdr-turn.theirs{opacity:.75;font-weight:700}.hdr-right{text-align:right;font-size:12px;font-weight:700;opacity:.75;line-height:1.5}.table-area{flex:1;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch}.table-empty{text-align:center;opacity:.4;font-weight:700;font-size:14px;margin-top:40px}.tset{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-radius:12px;margin-bottom:10px;border:1.5px dashed transparent;transition:border-color .15s,background .15s}.tset.targetable{border-color:rgba(201,162,75,.55);background:rgba(201,162,75,.07)}.tset.invalid{border-color:rgba(220,80,60,.8);border-style:solid;background:rgba(220,80,60,.08)}.tset.fresh{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.12);border-style:solid}.tile{width:40px;height:56px;border-radius:7px;position:relative;background:linear-gradient(168deg,#fbf6ea 0,var(--ivory) 55%,#ece2cc 100%);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -2px 0 var(--ivory-edge),0 2px 4px rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:7px;flex:none}.tile .num{font-weight:900;font-size:22px;line-height:1;text-shadow:0 1px 0 rgba(255,255,255,.7),0 -.5px 0 rgba(0,0,0,.25)}.tile .dot{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;opacity:.85}.tile.ck .dot,.tile.ck .num{color:var(--c-k);background-color:transparent}.tile.cb .num{color:var(--c-b)}.tile.cb .dot{background:var(--c-b)}.tile.cr .num{color:var(--c-r)}.tile.cr .dot{background:var(--c-r)}.tile.co .num{color:var(--c-o)}.tile.co .dot{background:var(--c-o)}.tile.ck .dot{background:var(--c-k)}.tile.joker .num{font-size:24px;color:var(--c-r)}.tile.sel{transform:translateY(-6px);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -2px 0 var(--ivory-edge),0 0 0 2.5px var(--brass),0 8px 14px rgba(0,0,0,.5)}.tile.placed::after{content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--brass)}.tile.small{width:30px;height:42px;padding-top:5px;border-radius:5px}.tile.small .num{font-size:16px}.tile.small .dot{width:5px;height:5px;bottom:5px}.tile{-webkit-touch-callout:none}.drag-clone{position:fixed;z-index:100;pointer-events:none;transform:scale(1.14) rotate(2deg);box-shadow:0 14px 26px rgba(0,0,0,.6)}.tile.drag-ghost{opacity:.35}.tile.just-played{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -2px 0 var(--ivory-edge),0 0 0 2px rgba(201,162,75,.9),0 2px 6px rgba(201,162,75,.35)}.timer-warn{color:#ff8a75!important}.last-banner{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 14px;font-size:12.5px;font-weight:800;background:rgba(201,162,75,.1);border-bottom:1px solid rgba(201,162,75,.2);color:var(--ink)}.last-banner .tile.small{width:24px;height:34px;padding-top:4px;border-radius:4px}.last-banner .tile.small .num{font-size:13px}.last-banner .tile.small .dot{width:4px;height:4px;bottom:4px}.zoom-btn{font-family:inherit;font-weight:900;font-size:16px;line-height:1;width:34px;height:34px;border-radius:9px;background:rgba(201,162,75,.15);color:var(--brass);border:1px solid rgba(201,162,75,.35);flex:none}.table-area.zoomed .tile{width:27px;height:38px;padding-top:4px;border-radius:5px}.table-area.zoomed .tile .num{font-size:14px}.table-area.zoomed .tile .dot{width:4px;height:4px;bottom:4px}.table-area.zoomed .tset{gap:4px;padding:6px;margin-bottom:7px}.table-area.zoomed2 .tile{width:20px;height:28px;padding-top:3px;border-radius:4px}.table-area.zoomed2 .tile .num{font-size:11px}.table-area.zoomed2 .tile .dot{width:3px;height:3px;bottom:3px}.table-area.zoomed2 .tset{gap:3px;padding:4px;margin-bottom:5px;border-radius:8px}.action-bar{display:flex;gap:8px;padding:8px 12px;background:rgba(0,0,0,.22);border-top:1px solid rgba(201,162,75,.2);min-height:54px;align-items:center}.abtn{font-family:inherit;font-weight:900;font-size:13.5px;letter-spacing:.03em;border:none;border-radius:10px;padding:11px 10px;flex:1;background:var(--brass);color:#241c08}.abtn.ghost{background:0 0;color:var(--brass);border:1.5px solid var(--brass-dim);font-weight:800}.abtn.warn{background:0 0;color:#e8a598;border:1.5px solid rgba(220,80,60,.5);font-weight:800}.abtn:disabled{opacity:.4}.abtn:active:not(:disabled){transform:translateY(1px)}.waitmsg{flex:1;text-align:center;font-weight:800;font-size:14px;opacity:.7}.rack{background:linear-gradient(180deg,#3a2a1a,#2b1f13);border-top:2px solid rgba(201,162,75,.4);padding:10px 10px calc(10px + var(--sab))}.rack-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding:0 2px}.rack-label{font-size:10.5px;font-weight:800;letter-spacing:.24em;color:var(--brass);text-transform:uppercase}.sort-btns{display:flex;gap:6px}.sort-btn{font-family:inherit;font-weight:900;font-size:12px;background:rgba(201,162,75,.15);color:var(--brass);border:1px solid rgba(201,162,75,.35);border-radius:8px;padding:4px 12px}.rack-tiles{display:flex;flex-wrap:wrap;gap:5px;max-height:138px;overflow-y:auto;-webkit-overflow-scrolling:touch}.toast{position:fixed;left:50%;bottom:calc(190px + var(--sab));transform:translateX(-50%);background:rgba(20,16,8,.95);color:var(--ivory);font-weight:800;font-size:14px;padding:12px 18px;border-radius:12px;border:1px solid rgba(201,162,75,.5);max-width:86vw;text-align:center;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;line-height:1.4}.toast.show{opacity:1}.overlay{position:fixed;inset:0;background:rgba(10,20,18,.88);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}.overlay h2{font-size:34px;font-weight:900;margin:0;color:var(--ivory)}.overlay p{margin:0;font-weight:700;opacity:.75}.scoreboard{width:100%;max-width:280px;display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.3);border:1px solid rgba(201,162,75,.35);border-radius:14px;padding:14px 16px;margin:4px 0}.score-row{display:flex;justify-content:space-between;font-weight:800;font-size:16px;color:var(--ink);opacity:.75}.score-row.leading{opacity:1;color:var(--brass)}.score-row.leading span:last-child::after{content:' 👑'}.hidden{display:none!important}</style>
-</head>
-<body>
-<div id="app"></div>
-<div class="toast" id="toast"></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Rummikub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --felt: #17403b;
+        --felt-deep: #0e2c28;
+        --ivory: #f6efe0;
+        --ivory-edge: #d9cfb8;
+        --brass: #c9a24b;
+        --brass-dim: #8a7239;
+        --ink: #efe9da;
+        --c-k: #2b2b2b;
+        --c-b: #1f5fa8;
+        --c-r: #c0392b;
+        --c-o: #e67e22;
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body,
+      html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overscroll-behavior: none;
+      }
+      body {
+        font-family:
+          Nunito,
+          -apple-system,
+          sans-serif;
+        background:
+          radial-gradient(120% 90% at 50% 0, rgba(255, 255, 255, 0.05), transparent 60%),
+          radial-gradient(140% 120% at 50% 110%, var(--felt-deep) 20%, transparent 70%), var(--felt);
+        color: var(--ink);
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+      }
+      .lobby {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px calc(24px) calc(24px + var(--sab));
+      }
+      .wordmark {
+        font-weight: 900;
+        font-size: 15px;
+        letter-spacing: 0.34em;
+        text-transform: uppercase;
+        color: var(--brass);
+        margin-bottom: 2px;
+      }
+      .lobby-tiles {
+        display: flex;
+        gap: 7px;
+        margin-bottom: 18px;
+      }
+      .lobby h1 {
+        margin: 0;
+        font-size: 0;
+      }
+      .field {
+        width: 100%;
+        max-width: 320px;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        border-radius: 12px;
+        color: var(--ink);
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 17px;
+        padding: 14px 16px;
+        outline: 0;
+        text-align: center;
+      }
+      .field::placeholder {
+        color: rgba(239, 233, 218, 0.4);
+        font-weight: 600;
+      }
+      .field.code-input {
+        text-transform: uppercase;
+        letter-spacing: 0.4em;
+        font-weight: 900;
+        font-size: 22px;
+      }
+      .btn {
+        font-family: inherit;
+        font-weight: 900;
+        font-size: 16px;
+        letter-spacing: 0.04em;
+        border: none;
+        border-radius: 12px;
+        padding: 15px 22px;
+        width: 100%;
+        max-width: 320px;
+        background: var(--brass);
+        color: #241c08;
+        cursor: pointer;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.ghost {
+        background: 0 0;
+        color: var(--brass);
+        border: 1.5px solid var(--brass-dim);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+      }
+      .lobby .note {
+        font-size: 13px;
+        opacity: 0.55;
+        font-weight: 600;
+        text-align: center;
+        max-width: 300px;
+        line-height: 1.5;
+      }
+      .waiting-code {
+        font-size: 52px;
+        font-weight: 900;
+        letter-spacing: 0.28em;
+        color: var(--ivory);
+        text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+        padding-left: 0.28em;
+      }
+      .pulse {
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.5;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      header {
+        padding: calc(10px + var(--sat)) 14px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgba(201, 162, 75, 0.25);
+        background: rgba(0, 0, 0, 0.18);
+      }
+      .hdr-left {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .hdr-room {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        color: var(--brass);
+      }
+      .hdr-turn {
+        font-size: 15px;
+        font-weight: 900;
+      }
+      .hdr-turn.theirs {
+        opacity: 0.75;
+        font-weight: 700;
+      }
+      .hdr-right {
+        text-align: right;
+        font-size: 12px;
+        font-weight: 700;
+        opacity: 0.75;
+        line-height: 1.5;
+      }
+      .table-area {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px 12px 8px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .table-empty {
+        text-align: center;
+        opacity: 0.4;
+        font-weight: 700;
+        font-size: 14px;
+        margin-top: 40px;
+      }
+      .tset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 8px;
+        border-radius: 12px;
+        margin-bottom: 10px;
+        border: 1.5px dashed transparent;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
+      }
+      .tset.targetable {
+        border-color: rgba(201, 162, 75, 0.55);
+        background: rgba(201, 162, 75, 0.07);
+      }
+      .tset.invalid {
+        border-color: rgba(220, 80, 60, 0.8);
+        border-style: solid;
+        background: rgba(220, 80, 60, 0.08);
+      }
+      .tset.fresh {
+        background: rgba(255, 255, 255, 0.045);
+        border-color: rgba(255, 255, 255, 0.12);
+        border-style: solid;
+      }
+      .tile {
+        width: 40px;
+        height: 56px;
+        border-radius: 7px;
+        position: relative;
+        background: linear-gradient(168deg, #fbf6ea 0, var(--ivory) 55%, #ece2cc 100%);
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+          inset 0 -2px 0 var(--ivory-edge),
+          0 2px 4px rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 7px;
+        flex: none;
+      }
+      .tile .num {
+        font-weight: 900;
+        font-size: 22px;
+        line-height: 1;
+        text-shadow:
+          0 1px 0 rgba(255, 255, 255, 0.7),
+          0 -0.5px 0 rgba(0, 0, 0, 0.25);
+      }
+      .tile .dot {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        opacity: 0.85;
+      }
+      .tile.ck .dot,
+      .tile.ck .num {
+        color: var(--c-k);
+        background-color: transparent;
+      }
+      .tile.cb .num {
+        color: var(--c-b);
+      }
+      .tile.cb .dot {
+        background: var(--c-b);
+      }
+      .tile.cr .num {
+        color: var(--c-r);
+      }
+      .tile.cr .dot {
+        background: var(--c-r);
+      }
+      .tile.co .num {
+        color: var(--c-o);
+      }
+      .tile.co .dot {
+        background: var(--c-o);
+      }
+      .tile.ck .dot {
+        background: var(--c-k);
+      }
+      .tile.joker .num {
+        font-size: 24px;
+        color: var(--c-r);
+      }
+      .tile.sel {
+        transform: translateY(-6px);
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+          inset 0 -2px 0 var(--ivory-edge),
+          0 0 0 2.5px var(--brass),
+          0 8px 14px rgba(0, 0, 0, 0.5);
+      }
+      .tile.placed::after {
+        content: "";
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--brass);
+      }
+      .tile.small {
+        width: 30px;
+        height: 42px;
+        padding-top: 5px;
+        border-radius: 5px;
+      }
+      .tile.small .num {
+        font-size: 16px;
+      }
+      .tile.small .dot {
+        width: 5px;
+        height: 5px;
+        bottom: 5px;
+      }
+      .tile {
+        -webkit-touch-callout: none;
+      }
+      .drag-clone {
+        position: fixed;
+        z-index: 100;
+        pointer-events: none;
+        transform: scale(1.14) rotate(2deg);
+        box-shadow: 0 14px 26px rgba(0, 0, 0, 0.6);
+      }
+      .tile.drag-ghost {
+        opacity: 0.35;
+      }
+      .tile.just-played {
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+          inset 0 -2px 0 var(--ivory-edge),
+          0 0 0 2px rgba(201, 162, 75, 0.9),
+          0 2px 6px rgba(201, 162, 75, 0.35);
+      }
+      .timer-warn {
+        color: #ff8a75 !important;
+      }
+      .last-banner {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        padding: 7px 14px;
+        font-size: 12.5px;
+        font-weight: 800;
+        background: rgba(201, 162, 75, 0.1);
+        border-bottom: 1px solid rgba(201, 162, 75, 0.2);
+        color: var(--ink);
+      }
+      .last-banner .tile.small {
+        width: 24px;
+        height: 34px;
+        padding-top: 4px;
+        border-radius: 4px;
+      }
+      .last-banner .tile.small .num {
+        font-size: 13px;
+      }
+      .last-banner .tile.small .dot {
+        width: 4px;
+        height: 4px;
+        bottom: 4px;
+      }
+      .zoom-btn {
+        font-family: inherit;
+        font-weight: 900;
+        font-size: 16px;
+        line-height: 1;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: rgba(201, 162, 75, 0.15);
+        color: var(--brass);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        flex: none;
+      }
+      .table-area.zoomed .tile {
+        width: 27px;
+        height: 38px;
+        padding-top: 4px;
+        border-radius: 5px;
+      }
+      .table-area.zoomed .tile .num {
+        font-size: 14px;
+      }
+      .table-area.zoomed .tile .dot {
+        width: 4px;
+        height: 4px;
+        bottom: 4px;
+      }
+      .table-area.zoomed .tset {
+        gap: 4px;
+        padding: 6px;
+        margin-bottom: 7px;
+      }
+      .table-area.zoomed2 .tile {
+        width: 20px;
+        height: 28px;
+        padding-top: 3px;
+        border-radius: 4px;
+      }
+      .table-area.zoomed2 .tile .num {
+        font-size: 11px;
+      }
+      .table-area.zoomed2 .tile .dot {
+        width: 3px;
+        height: 3px;
+        bottom: 3px;
+      }
+      .table-area.zoomed2 .tset {
+        gap: 3px;
+        padding: 4px;
+        margin-bottom: 5px;
+        border-radius: 8px;
+      }
+      .action-bar {
+        display: flex;
+        gap: 8px;
+        padding: 8px 12px;
+        background: rgba(0, 0, 0, 0.22);
+        border-top: 1px solid rgba(201, 162, 75, 0.2);
+        min-height: 54px;
+        align-items: center;
+      }
+      .abtn {
+        font-family: inherit;
+        font-weight: 900;
+        font-size: 13.5px;
+        letter-spacing: 0.03em;
+        border: none;
+        border-radius: 10px;
+        padding: 11px 10px;
+        flex: 1;
+        background: var(--brass);
+        color: #241c08;
+      }
+      .abtn.ghost {
+        background: 0 0;
+        color: var(--brass);
+        border: 1.5px solid var(--brass-dim);
+        font-weight: 800;
+      }
+      .abtn.warn {
+        background: 0 0;
+        color: #e8a598;
+        border: 1.5px solid rgba(220, 80, 60, 0.5);
+        font-weight: 800;
+      }
+      .abtn:disabled {
+        opacity: 0.4;
+      }
+      .abtn:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+      .waitmsg {
+        flex: 1;
+        text-align: center;
+        font-weight: 800;
+        font-size: 14px;
+        opacity: 0.7;
+      }
+      .rack {
+        background: linear-gradient(180deg, #3a2a1a, #2b1f13);
+        border-top: 2px solid rgba(201, 162, 75, 0.4);
+        padding: 10px 10px calc(10px + var(--sab));
+      }
+      .rack-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 7px;
+        padding: 0 2px;
+      }
+      .rack-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.24em;
+        color: var(--brass);
+        text-transform: uppercase;
+      }
+      .sort-btns {
+        display: flex;
+        gap: 6px;
+      }
+      .sort-btn {
+        font-family: inherit;
+        font-weight: 900;
+        font-size: 12px;
+        background: rgba(201, 162, 75, 0.15);
+        color: var(--brass);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        border-radius: 8px;
+        padding: 4px 12px;
+      }
+      .rack-tiles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        max-height: 138px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(190px + var(--sab));
+        transform: translateX(-50%);
+        background: rgba(20, 16, 8, 0.95);
+        color: var(--ivory);
+        font-weight: 800;
+        font-size: 14px;
+        padding: 12px 18px;
+        border-radius: 12px;
+        border: 1px solid rgba(201, 162, 75, 0.5);
+        max-width: 86vw;
+        text-align: center;
+        z-index: 50;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+        line-height: 1.4;
+      }
+      .toast.show {
+        opacity: 1;
+      }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 20, 18, 0.88);
+        z-index: 60;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+      }
+      .overlay h2 {
+        font-size: 34px;
+        font-weight: 900;
+        margin: 0;
+        color: var(--ivory);
+      }
+      .overlay p {
+        margin: 0;
+        font-weight: 700;
+        opacity: 0.75;
+      }
+      .scoreboard {
+        width: 100%;
+        max-width: 280px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin: 4px 0;
+      }
+      .score-row {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 800;
+        font-size: 16px;
+        color: var(--ink);
+        opacity: 0.75;
+      }
+      .score-row.leading {
+        opacity: 1;
+        color: var(--brass);
+      }
+      .score-row.leading span:last-child::after {
+        content: " 👑";
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="toast" id="toast"></div>
 
-<script>const SB_URL="https://wpmultizbqmjqbqqxedg.supabase.co",SB_KEY="sb_publishable_OSm02mQooHZwUQB1w_2rHw_x3521vVx",TABLE="rummikub_rooms",POLL_MS=1500,COLORS=["k","b","r","o"],TILES={};for(const e of COLORS)for(let t=1;t<=13;t++)for(const n of["a","b"])TILES[e+t+n]={c:e,n:t,j:!1};TILES.ja={c:"j",n:0,j:!0},TILES.jb={c:"j",n:0,j:!0};const ALL_IDS=Object.keys(TILES);function shuffle(e){const t=[...e];for(let e=t.length-1;e>0;e--){const n=Math.floor(Math.random()*(e+1));[t[e],t[n]]=[t[n],t[e]]}return t}function interpretOrderedRun(e){if(e.length<3)return null;const t=e.map(e=>TILES[e]),n=t.filter(e=>!e.j);if(0===n.length)return null;if(!n.every(e=>e.c===n[0].c))return null;const o=t.findIndex(e=>!e.j),r=t[o].n-o,s=r+t.length-1;if(r<1||s>13)return null;for(let e=0;e<t.length;e++)if(!t[e].j&&t[e].n!==r+e)return null;return{kind:"run",value:(r+s)*t.length/2,order:[...e]}}function interpretSet(e){const t=interpretOrderedRun(e);if(t)return t;if(e.length<3)return null;const n=e.map(e=>({id:e,...TILES[e]})),o=n.filter(e=>e.j),r=n.filter(e=>!e.j);if(0===r.length)return null;let s=null;if(e.length<=4&&r.every(e=>e.n===r[0].n)){const t=r.map(e=>e.c);if(new Set(t).size===t.length){const t={k:0,b:1,r:2,o:3},n=[...r].sort((e,n)=>t[e.c]-t[n.c]).map(e=>e.id).concat(o.map(e=>e.id));s={kind:"group",value:r[0].n*e.length,order:n}}}if(r.every(e=>e.c===r[0].c)){const t=[...r].sort((e,t)=>e.n-t.n),n=t.map(e=>e.n);if(new Set(n).size===n.length){const r=n[0],i=n[n.length-1],a=i-r+1-n.length,l=e.length;if(a<=o.length){const e=Math.min(r,13-l+1);if(Math.max(1,i-l+1)<=e){const n=e,r=(n+(n+l-1))*l/2;if(!s||r>s.value){const e={};for(const n of t)e[n.n]=n.id;const i=o.map(e=>e.id),a=[];for(let t=n;t<n+l;t++)a.push(void 0!==e[t]?e[t]:i.shift());s={kind:"run",value:r,order:a}}}}}}return s}const sbHeaders={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};async function sbGet(e){const t=await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&select=state,version`,{headers:sbHeaders});if(!t.ok)throw new Error("network");return(await t.json())[0]||null}async function sbCreate(e,t){const n=await fetch(`${SB_URL}/rest/v1/${TABLE}`,{method:"POST",headers:{...sbHeaders,Prefer:"return=representation"},body:JSON.stringify({code:e,state:t,version:1})});if(!n.ok)throw new Error("create failed");return(await n.json())[0]}async function sbCommit(e,t,n){const o=await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&version=eq.${t}`,{method:"PATCH",headers:{...sbHeaders,Prefer:"return=representation"},body:JSON.stringify({state:n,version:t+1,updated_at:(new Date).toISOString()})});if(!o.ok)throw new Error("network");return(await o.json()).length>0}let session=null;try{session=JSON.parse(localStorage.getItem("rmk_session")||"null")}catch(e){}function saveSession(e){session=e,localStorage.setItem("rmk_session",JSON.stringify(e))}function clearSession(){session=null,localStorage.removeItem("rmk_session")}let committed=null,version=0,pollTimer=null,work=null,snapshot=null,sel={from:null,ids:[]},rackOrder=[],screen="lobby";const app=document.getElementById("app"),toastEl=document.getElementById("toast");let toastTimer=null;function toast(e,t=2600){toastEl.textContent=e,toastEl.classList.add("show"),clearTimeout(toastTimer),toastTimer=setTimeout(()=>toastEl.classList.remove("show"),t)}function newGameState(e,t,n){const o=shuffle(ALL_IDS),r=o.splice(0,14),s=o.splice(0,14);return{phase:"playing",pool:o,racks:{1:r,2:s},table:[],turn:t,melded:{1:!1,2:!1},winner:null,names:e,scores:n||{1:0,2:0},turnStart:Date.now(),last:null}}const TURN_MS=12e4;let zoomLevel=0;try{zoomLevel=parseInt(localStorage.getItem("rmk_zoom"),10)||0}catch(e){}function zoomClass(){return 1===zoomLevel?" zoomed":2===zoomLevel?" zoomed2":""}function turnRemaining(){const e=committed&&committed.turnStart?committed.turnStart:Date.now();return Math.max(0,12e4-(Date.now()-e))}function lastMoveText(e){if(!e)return null;const t=e.player===session.player?"You":committed.names[e.player]||"Opponent";return"played"===e.kind?`${t} played ${e.tiles.length} tile${1===e.tiles.length?"":"s"}`:"drew"===e.kind?`${t} drew a tile`:"passed"===e.kind?`${t} passed`:"timeout"===e.kind?`${t} ran out of time`:null}function tileHTML(e,t={}){const n=TILES[e],o=["tile",n.j?"joker":"c"+n.c];t.small&&o.push("small"),sel.ids.includes(e)&&o.push("sel"),t.placed&&o.push("placed"),t.glow&&o.push("just-played");const r=n.j?"☺":n.n;return`<div class="${o.join(" ")}" data-tile="${e}" data-loc="${t.loc||""}" data-set="${t.set??""}">\n    <span class="num">${r}</span>${n.j?"":'<span class="dot"></span>'}\n  </div>`}function render(){return"lobby"===screen?renderLobby():"create"===screen?renderNameForm("create"):"join"===screen?renderNameForm("join"):"waiting"===screen?renderWaiting():"game"===screen?renderGame():void 0}function renderLobby(){const e=["r11a","b11a","o11a","k11a"].map(e=>tileHTML(e,{small:!0})).join("");app.innerHTML=`<div class="lobby">\n    <div class="lobby-tiles">${e}</div>\n    <div class="wordmark">Rummikub</div>\n    <button class="btn" id="goCreate">New game</button>\n    <button class="btn ghost" id="goJoin">Join with code</button>\n    <div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>\n  </div>`,document.getElementById("goCreate").onclick=()=>{screen="create",render()},document.getElementById("goJoin").onclick=()=>{screen="join",render()}}function renderNameForm(e){app.innerHTML=`<div class="lobby">\n    <div class="wordmark">${"create"===e?"New game":"Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off">\n    ${"join"===e?'<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">':""}\n    <button class="btn" id="goBtn">${"create"===e?"Create room":"Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`,document.getElementById("backBtn").onclick=()=>{screen="lobby",render()},document.getElementById("goBtn").onclick=async()=>{const t=document.getElementById("nameIn").value.trim()||"Player",n=document.getElementById("goBtn");n.disabled=!0,requestNotifyPermission();try{"create"===e?await createRoom(t):await joinRoom(t,(document.getElementById("codeIn").value||"").trim().toUpperCase())}catch(e){toast(e.message||"Something went wrong. Try again."),n.disabled=!1}}}function renderWaiting(){app.innerHTML=`<div class="lobby">\n    <div class="wordmark">Room code</div>\n    <div class="waiting-code">${session.code}</div>\n    <div class="note pulse">Waiting for your opponent to join…</div>\n    <button class="btn ghost" id="shareBtn">Share invite</button>\n    <button class="btn ghost" id="leaveBtn">Cancel</button>\n  </div>`,document.getElementById("shareBtn").onclick=()=>{const e=`Rummikub? Join my game — code ${session.code} at ${location.origin}`;navigator.share?navigator.share({text:e}).catch(()=>{}):(navigator.clipboard.writeText(e),toast("Invite copied"))},document.getElementById("leaveBtn").onclick=leaveGame}function isMyTurn(){return committed&&"playing"===committed.phase&&committed.turn===session.player}function renderGame(){const e=session.player,t=1===e?2:1,n=committed,o=isMyTurn(),r=o&&work?work:{table:n.table,rack:n.racks[e]},s=n.names[t]||"Opponent",i=document.getElementById("tableArea"),a=document.getElementById("rackTiles"),l=i?i.scrollTop:0,c=a?a.scrollTop:0,d=n.last&&"played"===n.last.kind?new Set(n.last.tiles):new Set,u=!work,m=new Set(r.rack);rackOrder=rackOrder.filter(e=>m.has(e));for(const e of r.rack)rackOrder.includes(e)||rackOrder.push(e);const p=0===r.table.length?'<div class="table-empty">The table is open.<br>First meld needs 30+ points.</div>':r.table.map((e,t)=>{const n=interpretSet(e),r=n?n.order:e,s=o&&work&&e.some(e=>work.placed.has(e)),i=o&&sel.ids.length>0&&canTargetSet(t),a=["tset"];return n?s&&a.push("fresh"):a.push("invalid"),i&&a.push("targetable"),`<div class="${a.join(" ")}" data-setidx="${t}">\n          ${r.map(e=>tileHTML(e,{loc:"table",set:t,placed:o&&work&&work.placed.has(e),glow:u&&d.has(e)})).join("")}\n        </div>`}).join("");let f="";if("over"===n.phase)f=`<div class="waitmsg">${n.winner===e?"You won! 🏆":(n.names[n.winner]||"They")+" won"}</div>`;else if(o)if(sel.ids.length>0){const e="table"===sel.from&&sel.ids.every(e=>work.placed.has(e));f=`\n      <button class="abtn" id="newSetBtn">New set</button>\n      ${"table"===sel.from&&1===sel.ids.length&&TILES[sel.ids[0]].j?'<button class="abtn ghost" id="jokerBtn">Joker spot &#10227;</button>':""}\n      ${e?'<button class="abtn ghost" id="toRackBtn">To rack</button>':""}\n      <button class="abtn ghost" id="cancelSelBtn">Cancel</button>`}else{const e=work&&work.placed.size>0,t=work&&JSON.stringify(work.table)!==JSON.stringify(n.table),o=e||t;f=`\n      <button class="abtn" id="endBtn" ${e?"":"disabled"}>End turn</button>\n      <button class="abtn ghost" id="drawBtn">${n.pool.length>0?"Draw ("+n.pool.length+")":"Pass"}</button>\n      ${o?'<button class="abtn warn" id="resetBtn">Reset</button>':""}`}else f=`<div class="waitmsg pulse">${s}'s turn…</div>`;const h=lastMoveText(n.last),g=n.scores||{1:0,2:0},k=n.names[e]||"You",v=g[1]+g[2]>0?`<br>Series: You ${g[e]} &ndash; ${g[t]} ${s}`:"",w=n.last&&"played"===n.last.kind?n.last.tiles.map(e=>tileHTML(e,{small:!0})).join(""):"";app.innerHTML=`\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">${session.code}</div>\n        <div class="hdr-turn ${o?"":"theirs"}">${"over"===n.phase?"Game over":(o?"Your turn":s+"'s turn")+' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn">${2===zoomLevel?"&#8853;":"&#8854;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e]?"":" &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h?`<div class="last-banner">${h}${w}</div>`:""}\n    <div class="table-area${zoomClass()}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map(e=>tileHTML(e,{loc:"rack"})).join("")}\n      </div>\n    </div>\n    ${"over"===n.phase?`<div class="overlay">\n      <h2>${n.winner===e?"You won! 🏆":(n.names[n.winner]||"Opponent")+" wins"}</h2>\n      <p>${n.winner===e?"Clean rack. Well played.":"The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e]>g[t]?" leading":""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t]>g[e]?" leading":""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>`:""}\n  `,bindGameEvents();const b=document.getElementById("tableArea"),y=document.getElementById("rackTiles");b&&(b.scrollTop=l),y&&(y.scrollTop=c),updateTimerDisplay()}function canTargetSet(e){if(!work)return!1;"table"===sel.from&&sel.ids.every(e=>!0);const t=committed,n=session.player;return!!t.melded[n]||work.table[e].every(e=>work.placed.has(e))}function bindGameEvents(){app.querySelectorAll(".tile[data-tile]").forEach(e=>{e.addEventListener("click",()=>{suppressClick||onTileTap(e.dataset.tile,e.dataset.loc,e.dataset.set)})}),attachRackDrag(),app.querySelectorAll(".tset").forEach(e=>{e.addEventListener("click",t=>{t.target.closest(".tile")||onSetTap(parseInt(e.dataset.setidx,10))})});const e=e=>document.getElementById(e);e("newSetBtn")&&(e("newSetBtn").onclick=actionNewSet),e("jokerBtn")&&(e("jokerBtn").onclick=actionCycleJoker),e("toRackBtn")&&(e("toRackBtn").onclick=actionToRack),e("cancelSelBtn")&&(e("cancelSelBtn").onclick=()=>{sel={from:null,ids:[]},render()}),e("endBtn")&&(e("endBtn").onclick=actionEndTurn),e("drawBtn")&&(e("drawBtn").onclick=actionDraw),e("resetBtn")&&(e("resetBtn").onclick=actionReset),e("sortRun")&&(e("sortRun").onclick=()=>sortRack("run")),e("sortGrp")&&(e("sortGrp").onclick=()=>sortRack("grp")),e("rematchBtn")&&(e("rematchBtn").onclick=actionRematch),e("exitBtn")&&(e("exitBtn").onclick=leaveGame),e("zoomBtn")&&(e("zoomBtn").onclick=()=>{zoomLevel=(zoomLevel+1)%3;try{localStorage.setItem("rmk_zoom",String(zoomLevel))}catch(e){}render()})}function ensureWork(){if(work)return;const e=session.player;work={table:committed.table.map(e=>[...e]),rack:[...committed.racks[e]],placed:new Set},snapshot={table:committed.table.map(e=>[...e]),rack:[...committed.racks[e]]}}function onTileTap(e,t,n){if(!isMyTurn())return;ensureWork();const o=session.player;if("rack"===t){"table"===sel.from&&(sel={from:null,ids:[]}),sel.from="rack";const t=sel.ids.indexOf(e);return t>=0?sel.ids.splice(t,1):sel.ids.push(e),0===sel.ids.length&&(sel.from=null),void render()}if("table"===t){const t=parseInt(n,10);if("rack"===sel.from&&sel.ids.length>0)return void onSetTap(t);if(!committed.melded[o]&&!work.placed.has(e))return void toast("Open with 30+ points from your rack before touching table tiles.");sel.from="table";const r=sel.ids.indexOf(e);r>=0?sel.ids.splice(r,1):sel.ids.push(e),0===sel.ids.length&&(sel.from=null),render()}}function removeFromWork(e){const t=work.rack.indexOf(e);if(t>=0)work.rack.splice(t,1);else for(const t of work.table){const n=t.indexOf(e);if(n>=0)return void t.splice(n,1)}}function cleanupSets(){work.table=work.table.filter(e=>e.length>0)}function onSetTap(e){if(!isMyTurn()||0===sel.ids.length)return;if(ensureWork(),!canTargetSet(e))return void toast("Open with 30+ before touching existing table sets.");const t=work.table[e];for(const e of sel.ids)"rack"===sel.from&&work.placed.add(e),removeFromWork(e),t.push(e);cleanupSets(),sel={from:null,ids:[]},render()}function actionNewSet(){if(!isMyTurn()||0===sel.ids.length)return;ensureWork();const e=[...sel.ids];for(const t of e)"rack"===sel.from&&work.placed.add(t),removeFromWork(t);work.table.push(e),cleanupSets(),sel={from:null,ids:[]},render()}function actionToRack(){if(isMyTurn()&&"table"===sel.from){for(const e of sel.ids)work.placed.has(e)&&(removeFromWork(e),work.rack.push(e),work.placed.delete(e));cleanupSets(),sel={from:null,ids:[]},render()}}function actionReset(){work=null,snapshot=null,sel={from:null,ids:[]},render()}function actionCycleJoker(){if(!isMyTurn()||"table"!==sel.from||1!==sel.ids.length)return;const e=sel.ids[0];if(!TILES[e].j)return;ensureWork();const t=work.table.findIndex(t=>t.includes(e));if(t<0)return;if(!canTargetSet(t))return void toast("Open with 30+ before rearranging table sets.");const n=interpretSet(work.table[t]);if(!n)return void toast("Fix this set first, then place the joker.");if("run"!==n.kind)return void toast("In a group the joker just fills the missing color. Position only matters in runs.");const o=n.order,r=o.map(e=>TILES[e]),s=r.findIndex(e=>!e.j),i=r[s].n-s,a=r.filter(e=>!e.j).map(e=>e.n),l=Math.min(...a),c=Math.max(...a),d=o.length,u=Math.min(l,13-d+1),m=Math.max(1,c-d+1);if(m===u)return void toast("The joker only fits in one spot in this run.");let p=i+1;p>u&&(p=m);const f={},h=[];for(const e of o){const t=TILES[e];t.j?h.push(e):f[t.n]=e}const g=[];for(let e=p;e<p+d;e++)g.push(void 0!==f[e]?f[e]:h.shift());work.table[t]=g,toast(`Joker is now the ${p+g.indexOf(e)}. Tap again to move it.`),render()}function sortRack(e){const t={k:0,b:1,r:2,o:3,j:9};rackOrder.sort((n,o)=>{const r=TILES[n],s=TILES[o];return"run"===e?t[r.c]-t[s.c]||r.n-s.n:r.n-s.n||t[r.c]-t[s.c]}),render()}(zoomLevel<0||zoomLevel>2)&&(zoomLevel=0);let suppressClick=!1,dragActive=!1;function attachRackDrag(){const e=document.getElementById("rackTiles");e&&(e.addEventListener("touchmove",e=>{dragActive&&e.preventDefault()},{passive:!1}),e.querySelectorAll('.tile[data-loc="rack"]').forEach(t=>{t.addEventListener("pointerdown",n=>startRackDrag(n,t,e))}))}function startRackDrag(e,t,n){if("mouse"===e.pointerType&&0!==e.button)return;const o=e.clientX,r=e.clientY,s=t.getBoundingClientRect(),i=o-s.left,a=r-s.top;let l=!1,c=null,d=!1;const u=setTimeout(()=>{d||(l=!0,dragActive=!0,suppressClick=!0,c=t.cloneNode(!0),c.classList.remove("sel","drag-ghost"),c.classList.add("drag-clone"),c.style.width=s.width+"px",c.style.height=s.height+"px",c.style.left=o-i+"px",c.style.top=r-a+"px",document.body.appendChild(c),t.classList.add("drag-ghost"))},180),m=e=>{const n=e.clientX-o,s=e.clientY-r;if(!l)return void(Math.hypot(n,s)>10&&(d=!0,clearTimeout(u),f()));e.preventDefault(),c.style.left=e.clientX-i+"px",c.style.top=e.clientY-a+"px";const m=document.elementFromPoint(e.clientX,e.clientY),p=m&&m.closest?m.closest('#rackTiles .tile[data-loc="rack"]'):null;if(p&&p!==t){const n=p.getBoundingClientRect(),o=e.clientX<n.left+n.width/2;p.parentNode.insertBefore(t,o?p:p.nextSibling)}},p=()=>{clearTimeout(u),l&&(rackOrder=[...n.querySelectorAll('.tile[data-loc="rack"]')].map(e=>e.dataset.tile),c&&c.remove(),t.classList.remove("drag-ghost"),dragActive=!1,setTimeout(()=>{suppressClick=!1},60),render()),f()},f=()=>{window.removeEventListener("pointermove",m),window.removeEventListener("pointerup",p),window.removeEventListener("pointercancel",p)};window.addEventListener("pointermove",m),window.addEventListener("pointerup",p),window.addEventListener("pointercancel",p)}function validateEndTurn(){const e=session.player;if(!work||0===work.placed.size)return"Play at least one tile, or draw.";for(const e of work.table)if(!interpretSet(e))return"An invalid set is on the table. Fix it or reset.";if(!committed.melded[e]){let e=0;for(const t of work.table){if(t.some(e=>work.placed.has(e))){if(!t.every(e=>work.placed.has(e)))return"Your opening meld must use only your own tiles.";e+=interpretSet(t).value}}if(e<30)return`Opening meld is ${e} points — you need 30+. Add more or draw.`}return null}async function actionEndTurn(){const e=validateEndTurn();if(e)return void toast(e);const t=session.player,n=1===t?2:1,o=JSON.parse(JSON.stringify(committed));o.table=work.table.map(e=>{const t=interpretSet(e);return t?t.order:e}),o.racks[t]=[...work.rack],o.melded[t]=!0,o.last={player:t,kind:"played",tiles:[...work.placed]},o.turnStart=Date.now(),0===o.racks[t].length?(o.phase="over",o.winner=t,o.scores=o.scores||{1:0,2:0},o.scores[t]+=1):o.turn=n,await commitState(o)}async function actionDraw(){const e=session.player,t=1===e?2:1;if(work&&work.placed.size>0&&!confirm("Drawing ends your turn and undoes your moves. Draw?"))return;const n=JSON.parse(JSON.stringify(committed));n.last={player:e,kind:n.pool.length>0?"drew":"passed"},n.pool.length>0&&n.racks[e].push(n.pool.shift()),n.turn=t,n.turnStart=Date.now(),await commitState(n)}let expiredForVersion=-1;async function autoExpire(){if(!isMyTurn())return;const e=session.player,t=1===e?2:1,n=JSON.parse(JSON.stringify(committed));n.last={player:e,kind:"timeout"},n.pool.length>0&&n.racks[e].push(n.pool.shift()),n.turn=t,n.turnStart=Date.now(),toast("Time! You drew a tile and your turn ended."),await commitState(n)}async function actionRematch(){const e=committed,t=1===e.winner?2:1,n=newGameState(e.names,t,e.scores||{1:0,2:0});await commitState(n)}async function commitState(e){try{if(!await sbCommit(session.code,version,e))return toast("Out of sync — refreshing…"),void await pollOnce(!0);committed=e,version+=1,work=null,snapshot=null,sel={from:null,ids:[]},render()}catch(e){toast("Connection hiccup. Check signal and try again.")}}function genCode(){const e="ABCDEFGHJKMNPQRSTUVWXYZ";let t="";for(let n=0;n<4;n++)t+=e[Math.floor(23*Math.random())];return t}async function createRoom(e){const t=genCode(),n={phase:"waiting",names:{1:e,2:null}};await sbCreate(t,n),saveSession({code:t,player:1,name:e}),committed=n,version=1,screen="waiting",render(),startPolling()}async function joinRoom(e,t){if(!/^[A-Z]{4}$/.test(t))throw new Error("Enter the 4-letter room code.");const n=await sbGet(t);if(!n)throw new Error("No game found with that code.");if("waiting"!==n.state.phase){if(n.state.names&&n.state.names[2]===e)saveSession({code:t,player:2,name:e});else{if(!n.state.names||n.state.names[1]!==e)throw new Error("That game already has two players.");saveSession({code:t,player:1,name:e})}return committed=n.state,version=n.version,screen="game",render(),void startPolling()}const o=newGameState({1:n.state.names[1],2:e},1);if(!await sbCommit(t,n.version,o))throw new Error("Someone beat you to it — try again.");saveSession({code:t,player:2,name:e}),committed=o,version=n.version+1,screen="game",render(),startPolling()}function leaveGame(){stopPolling(),clearSession(),committed=null,work=null,sel={from:null,ids:[]},rackOrder=[],screen="lobby",render()}async function pollOnce(e){if(session)try{const t=await sbGet(session.code);if(!t)return;if(t.version>version||e){const n=isMyTurn(),o=committed&&"over"===committed.phase;if(committed=t.state,version=t.version,!e&&n||(work=null,snapshot=null,sel={from:null,ids:[]}),"waiting"!==committed.phase&&"waiting"===screen)screen="game",notifyTurn("Game on — your opponent joined.");else if(!n&&isMyTurn()){const e=lastMoveText(committed.last);notifyTurn("Your turn"+(e?" — "+e.toLowerCase():""))}else o||"over"!==committed.phase||notifyTurn(committed.winner===session.player?"You won!":(committed.names[committed.winner]||"Opponent")+" won.");render()}}catch(e){}}function requestNotifyPermission(){try{"Notification"in window&&"default"===Notification.permission&&Notification.requestPermission()}catch(e){}}function notifyTurn(e){toast(e,3500);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}try{"Notification"in window&&"granted"===Notification.permission&&document.hidden&&new Notification("Rummikub",{body:e})}catch(e){}}let tickTimer=null;function updateTimerDisplay(){const e=document.getElementById("timerEl");if(!e||!committed||"playing"!==committed.phase)return;const t=turnRemaining(),n=Math.ceil(t/1e3);e.textContent=Math.floor(n/60)+":"+String(n%60).padStart(2,"0"),e.classList.toggle("timer-warn",n<=10)}function startTicking(){stopTicking(),tickTimer=setInterval(()=>{"game"===screen&&committed&&"playing"===committed.phase&&(updateTimerDisplay(),isMyTurn()&&speakCountdown(Math.ceil(turnRemaining()/1e3)),isMyTurn()&&turnRemaining()<=0&&expiredForVersion!==version&&(expiredForVersion=version,autoExpire()))},1e3)}function stopTicking(){tickTimer&&clearInterval(tickTimer),tickTimer=null}let lastSpoken=-1;function speakCountdown(e){if(e>5||e<1)e>5&&(lastSpoken=-1);else if(e!==lastSpoken){lastSpoken=e;try{if("speechSynthesis"in window){window.speechSynthesis.cancel();const t=new SpeechSynthesisUtterance(String(e));t.rate=1.15,window.speechSynthesis.speak(t)}}catch(e){}try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}}function startPolling(){stopPolling(),pollTimer=setInterval(()=>pollOnce(),1500),startTicking()}function stopPolling(){pollTimer&&clearInterval(pollTimer),pollTimer=null,stopTicking()}document.addEventListener("visibilitychange",()=>{document.hidden||pollOnce()}),async function(){if(session){try{const e=await sbGet(session.code);if(e)return committed=e.state,version=e.version,screen="waiting"===e.state.phase?"waiting":"game",render(),void startPolling()}catch(e){}clearSession()}render()}();</script>
-</body>
+    <script>
+      const SB_URL = "https://wpmultizbqmjqbqqxedg.supabase.co",
+        SB_KEY = "sb_publishable_OSm02mQooHZwUQB1w_2rHw_x3521vVx",
+        TABLE = "rummikub_rooms",
+        POLL_MS = 1500,
+        COLORS = ["k", "b", "r", "o"],
+        TILES = {};
+      for (const e of COLORS)
+        for (let t = 1; t <= 13; t++)
+          for (const n of ["a", "b"]) TILES[e + t + n] = { c: e, n: t, j: !1 };
+      ((TILES.ja = { c: "j", n: 0, j: !0 }), (TILES.jb = { c: "j", n: 0, j: !0 }));
+      const ALL_IDS = Object.keys(TILES);
+      function shuffle(e) {
+        const t = [...e];
+        for (let e = t.length - 1; e > 0; e--) {
+          const n = Math.floor(Math.random() * (e + 1));
+          [t[e], t[n]] = [t[n], t[e]];
+        }
+        return t;
+      }
+      function interpretOrderedRun(e) {
+        if (e.length < 3) return null;
+        const t = e.map((e) => TILES[e]),
+          n = t.filter((e) => !e.j);
+        if (0 === n.length) return null;
+        if (!n.every((e) => e.c === n[0].c)) return null;
+        const o = t.findIndex((e) => !e.j),
+          r = t[o].n - o,
+          s = r + t.length - 1;
+        if (r < 1 || s > 13) return null;
+        for (let e = 0; e < t.length; e++) if (!t[e].j && t[e].n !== r + e) return null;
+        return { kind: "run", value: ((r + s) * t.length) / 2, order: [...e] };
+      }
+      function interpretSet(e) {
+        const t = interpretOrderedRun(e);
+        if (t) return t;
+        if (e.length < 3) return null;
+        const n = e.map((e) => ({ id: e, ...TILES[e] })),
+          o = n.filter((e) => e.j),
+          r = n.filter((e) => !e.j);
+        if (0 === r.length) return null;
+        let s = null;
+        if (e.length <= 4 && r.every((e) => e.n === r[0].n)) {
+          const t = r.map((e) => e.c);
+          if (new Set(t).size === t.length) {
+            const t = { k: 0, b: 1, r: 2, o: 3 },
+              n = [...r]
+                .sort((e, n) => t[e.c] - t[n.c])
+                .map((e) => e.id)
+                .concat(o.map((e) => e.id));
+            s = { kind: "group", value: r[0].n * e.length, order: n };
+          }
+        }
+        if (r.every((e) => e.c === r[0].c)) {
+          const t = [...r].sort((e, t) => e.n - t.n),
+            n = t.map((e) => e.n);
+          if (new Set(n).size === n.length) {
+            const r = n[0],
+              i = n[n.length - 1],
+              a = i - r + 1 - n.length,
+              l = e.length;
+            if (a <= o.length) {
+              const e = Math.min(r, 13 - l + 1);
+              if (Math.max(1, i - l + 1) <= e) {
+                const n = e,
+                  r = ((n + (n + l - 1)) * l) / 2;
+                if (!s || r > s.value) {
+                  const e = {};
+                  for (const n of t) e[n.n] = n.id;
+                  const i = o.map((e) => e.id),
+                    a = [];
+                  for (let t = n; t < n + l; t++) a.push(void 0 !== e[t] ? e[t] : i.shift());
+                  s = { kind: "run", value: r, order: a };
+                }
+              }
+            }
+          }
+        }
+        return s;
+      }
+      const sbHeaders = {
+        apikey: SB_KEY,
+        Authorization: "Bearer " + SB_KEY,
+        "Content-Type": "application/json",
+      };
+      async function sbGet(e) {
+        const t = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&select=state,version`, {
+          headers: sbHeaders,
+        });
+        if (!t.ok) throw new Error("network");
+        return (await t.json())[0] || null;
+      }
+      async function sbCreate(e, t) {
+        const n = await fetch(`${SB_URL}/rest/v1/${TABLE}`, {
+          method: "POST",
+          headers: { ...sbHeaders, Prefer: "return=representation" },
+          body: JSON.stringify({ code: e, state: t, version: 1 }),
+        });
+        if (!n.ok) throw new Error("create failed");
+        return (await n.json())[0];
+      }
+      async function sbCommit(e, t, n) {
+        const o = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&version=eq.${t}`, {
+          method: "PATCH",
+          headers: { ...sbHeaders, Prefer: "return=representation" },
+          body: JSON.stringify({ state: n, version: t + 1, updated_at: new Date().toISOString() }),
+        });
+        if (!o.ok) throw new Error("network");
+        return (await o.json()).length > 0;
+      }
+      let session = null;
+      try {
+        session = JSON.parse(localStorage.getItem("rmk_session") || "null");
+      } catch (e) {}
+      function saveSession(e) {
+        ((session = e), localStorage.setItem("rmk_session", JSON.stringify(e)));
+      }
+      function clearSession() {
+        ((session = null), localStorage.removeItem("rmk_session"));
+      }
+      let committed = null,
+        version = 0,
+        pollTimer = null,
+        work = null,
+        snapshot = null,
+        sel = { from: null, ids: [] },
+        rackOrder = [],
+        screen = "lobby";
+      const app = document.getElementById("app"),
+        toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function toast(e, t = 2600) {
+        ((toastEl.textContent = e),
+          toastEl.classList.add("show"),
+          clearTimeout(toastTimer),
+          (toastTimer = setTimeout(() => toastEl.classList.remove("show"), t)));
+      }
+      function newGameState(e, t, n) {
+        const o = shuffle(ALL_IDS),
+          r = o.splice(0, 14),
+          s = o.splice(0, 14);
+        return {
+          phase: "playing",
+          pool: o,
+          racks: { 1: r, 2: s },
+          table: [],
+          turn: t,
+          melded: { 1: !1, 2: !1 },
+          winner: null,
+          names: e,
+          scores: n || { 1: 0, 2: 0 },
+          turnStart: Date.now(),
+          last: null,
+        };
+      }
+      const TURN_MS = 12e4;
+      let zoomLevel = 0;
+      try {
+        zoomLevel = parseInt(localStorage.getItem("rmk_zoom"), 10) || 0;
+      } catch (e) {}
+      function zoomClass() {
+        return 1 === zoomLevel ? " zoomed" : 2 === zoomLevel ? " zoomed2" : "";
+      }
+      function turnRemaining() {
+        const e = committed && committed.turnStart ? committed.turnStart : Date.now();
+        return Math.max(0, 12e4 - (Date.now() - e));
+      }
+      function lastMoveText(e) {
+        if (!e) return null;
+        const t = e.player === session.player ? "You" : committed.names[e.player] || "Opponent";
+        return "played" === e.kind
+          ? `${t} played ${e.tiles.length} tile${1 === e.tiles.length ? "" : "s"}`
+          : "drew" === e.kind
+            ? `${t} drew a tile`
+            : "passed" === e.kind
+              ? `${t} passed`
+              : "timeout" === e.kind
+                ? `${t} ran out of time`
+                : null;
+      }
+      function tileHTML(e, t = {}) {
+        const n = TILES[e],
+          o = ["tile", n.j ? "joker" : "c" + n.c];
+        (t.small && o.push("small"),
+          sel.ids.includes(e) && o.push("sel"),
+          t.placed && o.push("placed"),
+          t.glow && o.push("just-played"));
+        const r = n.j ? "☺" : n.n;
+        return `<div class="${o.join(" ")}" data-tile="${e}" data-loc="${t.loc || ""}" data-set="${t.set ?? ""}">\n    <span class="num">${r}</span>${n.j ? "" : '<span class="dot"></span>'}\n  </div>`;
+      }
+      function render() {
+        return "lobby" === screen
+          ? renderLobby()
+          : "create" === screen
+            ? renderNameForm("create")
+            : "join" === screen
+              ? renderNameForm("join")
+              : "waiting" === screen
+                ? renderWaiting()
+                : "game" === screen
+                  ? renderGame()
+                  : void 0;
+      }
+      function renderLobby() {
+        const e = ["r11a", "b11a", "o11a", "k11a"].map((e) => tileHTML(e, { small: !0 })).join("");
+        ((app.innerHTML = `<div class="lobby">\n    <div class="lobby-tiles">${e}</div>\n    <div class="wordmark">Rummikub</div>\n    <button class="btn" id="goCreate">New game</button>\n    <button class="btn ghost" id="goJoin">Join with code</button>\n    <div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>\n  </div>`),
+          (document.getElementById("goCreate").onclick = () => {
+            ((screen = "create"), render());
+          }),
+          (document.getElementById("goJoin").onclick = () => {
+            ((screen = "join"), render());
+          }));
+      }
+      function renderNameForm(e) {
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
+          (document.getElementById("backBtn").onclick = () => {
+            ((screen = "lobby"), render());
+          }),
+          (document.getElementById("goBtn").onclick = async () => {
+            const t = document.getElementById("nameIn").value.trim() || "Player",
+              n = document.getElementById("goBtn");
+            ((n.disabled = !0), requestNotifyPermission());
+            try {
+              "create" === e
+                ? await createRoom(t)
+                : await joinRoom(
+                    t,
+                    (document.getElementById("codeIn").value || "").trim().toUpperCase(),
+                  );
+            } catch (e) {
+              (toast(e.message || "Something went wrong. Try again."), (n.disabled = !1));
+            }
+          }));
+      }
+      function renderWaiting() {
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">Room code</div>\n    <div class="waiting-code">${session.code}</div>\n    <div class="note pulse">Waiting for your opponent to join…</div>\n    <button class="btn ghost" id="shareBtn">Share invite</button>\n    <button class="btn ghost" id="leaveBtn">Cancel</button>\n  </div>`),
+          (document.getElementById("shareBtn").onclick = () => {
+            const e = `Rummikub? Join my game — code ${session.code} at ${location.origin}`;
+            navigator.share
+              ? navigator.share({ text: e }).catch(() => {})
+              : (navigator.clipboard.writeText(e), toast("Invite copied"));
+          }),
+          (document.getElementById("leaveBtn").onclick = leaveGame));
+      }
+      function isMyTurn() {
+        return committed && "playing" === committed.phase && committed.turn === session.player;
+      }
+      function renderGame() {
+        const e = session.player,
+          t = 1 === e ? 2 : 1,
+          n = committed,
+          o = isMyTurn(),
+          r = o && work ? work : { table: n.table, rack: n.racks[e] },
+          s = n.names[t] || "Opponent",
+          i = document.getElementById("tableArea"),
+          a = document.getElementById("rackTiles"),
+          l = i ? i.scrollTop : 0,
+          c = a ? a.scrollTop : 0,
+          d = n.last && "played" === n.last.kind ? new Set(n.last.tiles) : new Set(),
+          u = !work,
+          m = new Set(r.rack);
+        rackOrder = rackOrder.filter((e) => m.has(e));
+        for (const e of r.rack) rackOrder.includes(e) || rackOrder.push(e);
+        const p =
+          0 === r.table.length
+            ? '<div class="table-empty">The table is open.<br>First meld needs 30+ points.</div>'
+            : r.table
+                .map((e, t) => {
+                  const n = interpretSet(e),
+                    r = n ? n.order : e,
+                    s = o && work && e.some((e) => work.placed.has(e)),
+                    i = o && sel.ids.length > 0 && canTargetSet(t),
+                    a = ["tset"];
+                  return (
+                    n ? s && a.push("fresh") : a.push("invalid"),
+                    i && a.push("targetable"),
+                    `<div class="${a.join(" ")}" data-setidx="${t}">\n          ${r.map((e) => tileHTML(e, { loc: "table", set: t, placed: o && work && work.placed.has(e), glow: u && d.has(e) })).join("")}\n        </div>`
+                  );
+                })
+                .join("");
+        let f = "";
+        if ("over" === n.phase)
+          f = `<div class="waitmsg">${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "They") + " won"}</div>`;
+        else if (o)
+          if (sel.ids.length > 0) {
+            const e = "table" === sel.from && sel.ids.every((e) => work.placed.has(e));
+            f = `\n      <button class="abtn" id="newSetBtn">New set</button>\n      ${"table" === sel.from && 1 === sel.ids.length && TILES[sel.ids[0]].j ? '<button class="abtn ghost" id="jokerBtn">Joker spot &#10227;</button>' : ""}\n      ${e ? '<button class="abtn ghost" id="toRackBtn">To rack</button>' : ""}\n      <button class="abtn ghost" id="cancelSelBtn">Cancel</button>`;
+          } else {
+            const e = work && work.placed.size > 0,
+              t = work && JSON.stringify(work.table) !== JSON.stringify(n.table),
+              o = e || t;
+            f = `\n      <button class="abtn" id="endBtn" ${e ? "" : "disabled"}>End turn</button>\n      <button class="abtn ghost" id="drawBtn">${n.pool.length > 0 ? "Draw (" + n.pool.length + ")" : "Pass"}</button>\n      ${o ? '<button class="abtn warn" id="resetBtn">Reset</button>' : ""}`;
+          }
+        else f = `<div class="waitmsg pulse">${s}'s turn…</div>`;
+        const h = lastMoveText(n.last),
+          g = n.scores || { 1: 0, 2: 0 },
+          k = n.names[e] || "You",
+          v = g[1] + g[2] > 0 ? `<br>Series: You ${g[e]} &ndash; ${g[t]} ${s}` : "",
+          w =
+            n.last && "played" === n.last.kind
+              ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
+              : "";
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">${session.code}</div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn">${2 === zoomLevel ? "&#8853;" : "&#8854;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h ? `<div class="last-banner">${h}${w}</div>` : ""}\n    <div class="table-area${zoomClass()}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${"over" === n.phase ? `<div class="overlay">\n      <h2>${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "Opponent") + " wins"}</h2>\n      <p>${n.winner === e ? "Clean rack. Well played." : "The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e] > g[t] ? " leading" : ""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t] > g[e] ? " leading" : ""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>` : ""}\n  `),
+          bindGameEvents());
+        const b = document.getElementById("tableArea"),
+          y = document.getElementById("rackTiles");
+        (b && (b.scrollTop = l), y && (y.scrollTop = c), updateTimerDisplay());
+      }
+      function canTargetSet(e) {
+        if (!work) return !1;
+        "table" === sel.from && sel.ids.every((e) => !0);
+        const t = committed,
+          n = session.player;
+        return !!t.melded[n] || work.table[e].every((e) => work.placed.has(e));
+      }
+      function bindGameEvents() {
+        (app.querySelectorAll(".tile[data-tile]").forEach((e) => {
+          e.addEventListener("click", () => {
+            suppressClick || onTileTap(e.dataset.tile, e.dataset.loc, e.dataset.set);
+          });
+        }),
+          attachRackDrag(),
+          app.querySelectorAll(".tset").forEach((e) => {
+            e.addEventListener("click", (t) => {
+              t.target.closest(".tile") || onSetTap(parseInt(e.dataset.setidx, 10));
+            });
+          }));
+        const e = (e) => document.getElementById(e);
+        (e("newSetBtn") && (e("newSetBtn").onclick = actionNewSet),
+          e("jokerBtn") && (e("jokerBtn").onclick = actionCycleJoker),
+          e("toRackBtn") && (e("toRackBtn").onclick = actionToRack),
+          e("cancelSelBtn") &&
+            (e("cancelSelBtn").onclick = () => {
+              ((sel = { from: null, ids: [] }), render());
+            }),
+          e("endBtn") && (e("endBtn").onclick = actionEndTurn),
+          e("drawBtn") && (e("drawBtn").onclick = actionDraw),
+          e("resetBtn") && (e("resetBtn").onclick = actionReset),
+          e("sortRun") && (e("sortRun").onclick = () => sortRack("run")),
+          e("sortGrp") && (e("sortGrp").onclick = () => sortRack("grp")),
+          e("rematchBtn") && (e("rematchBtn").onclick = actionRematch),
+          e("exitBtn") && (e("exitBtn").onclick = leaveGame),
+          e("zoomBtn") &&
+            (e("zoomBtn").onclick = () => {
+              zoomLevel = (zoomLevel + 1) % 3;
+              try {
+                localStorage.setItem("rmk_zoom", String(zoomLevel));
+              } catch (e) {}
+              render();
+            }));
+      }
+      function ensureWork() {
+        if (work) return;
+        const e = session.player;
+        ((work = {
+          table: committed.table.map((e) => [...e]),
+          rack: [...committed.racks[e]],
+          placed: new Set(),
+        }),
+          (snapshot = {
+            table: committed.table.map((e) => [...e]),
+            rack: [...committed.racks[e]],
+          }));
+      }
+      function onTileTap(e, t, n) {
+        if (!isMyTurn()) return;
+        ensureWork();
+        const o = session.player;
+        if ("rack" === t) {
+          ("table" === sel.from && (sel = { from: null, ids: [] }), (sel.from = "rack"));
+          const t = sel.ids.indexOf(e);
+          return (
+            t >= 0 ? sel.ids.splice(t, 1) : sel.ids.push(e),
+            0 === sel.ids.length && (sel.from = null),
+            void render()
+          );
+        }
+        if ("table" === t) {
+          const t = parseInt(n, 10);
+          if ("rack" === sel.from && sel.ids.length > 0) return void onSetTap(t);
+          if (!committed.melded[o] && !work.placed.has(e))
+            return void toast("Open with 30+ points from your rack before touching table tiles.");
+          sel.from = "table";
+          const r = sel.ids.indexOf(e);
+          (r >= 0 ? sel.ids.splice(r, 1) : sel.ids.push(e),
+            0 === sel.ids.length && (sel.from = null),
+            render());
+        }
+      }
+      function removeFromWork(e) {
+        const t = work.rack.indexOf(e);
+        if (t >= 0) work.rack.splice(t, 1);
+        else
+          for (const t of work.table) {
+            const n = t.indexOf(e);
+            if (n >= 0) return void t.splice(n, 1);
+          }
+      }
+      function cleanupSets() {
+        work.table = work.table.filter((e) => e.length > 0);
+      }
+      function onSetTap(e) {
+        if (!isMyTurn() || 0 === sel.ids.length) return;
+        if ((ensureWork(), !canTargetSet(e)))
+          return void toast("Open with 30+ before touching existing table sets.");
+        const t = work.table[e];
+        for (const e of sel.ids)
+          ("rack" === sel.from && work.placed.add(e), removeFromWork(e), t.push(e));
+        (cleanupSets(), (sel = { from: null, ids: [] }), render());
+      }
+      function actionNewSet() {
+        if (!isMyTurn() || 0 === sel.ids.length) return;
+        ensureWork();
+        const e = [...sel.ids];
+        for (const t of e) ("rack" === sel.from && work.placed.add(t), removeFromWork(t));
+        (work.table.push(e), cleanupSets(), (sel = { from: null, ids: [] }), render());
+      }
+      function actionToRack() {
+        if (isMyTurn() && "table" === sel.from) {
+          for (const e of sel.ids)
+            work.placed.has(e) && (removeFromWork(e), work.rack.push(e), work.placed.delete(e));
+          (cleanupSets(), (sel = { from: null, ids: [] }), render());
+        }
+      }
+      function actionReset() {
+        ((work = null), (snapshot = null), (sel = { from: null, ids: [] }), render());
+      }
+      function actionCycleJoker() {
+        if (!isMyTurn() || "table" !== sel.from || 1 !== sel.ids.length) return;
+        const e = sel.ids[0];
+        if (!TILES[e].j) return;
+        ensureWork();
+        const t = work.table.findIndex((t) => t.includes(e));
+        if (t < 0) return;
+        if (!canTargetSet(t)) return void toast("Open with 30+ before rearranging table sets.");
+        const n = interpretSet(work.table[t]);
+        if (!n) return void toast("Fix this set first, then place the joker.");
+        if ("run" !== n.kind)
+          return void toast(
+            "In a group the joker just fills the missing color. Position only matters in runs.",
+          );
+        const o = n.order,
+          r = o.map((e) => TILES[e]),
+          s = r.findIndex((e) => !e.j),
+          i = r[s].n - s,
+          a = r.filter((e) => !e.j).map((e) => e.n),
+          l = Math.min(...a),
+          c = Math.max(...a),
+          d = o.length,
+          u = Math.min(l, 13 - d + 1),
+          m = Math.max(1, c - d + 1);
+        if (m === u) return void toast("The joker only fits in one spot in this run.");
+        let p = i + 1;
+        p > u && (p = m);
+        const f = {},
+          h = [];
+        for (const e of o) {
+          const t = TILES[e];
+          t.j ? h.push(e) : (f[t.n] = e);
+        }
+        const g = [];
+        for (let e = p; e < p + d; e++) g.push(void 0 !== f[e] ? f[e] : h.shift());
+        ((work.table[t] = g),
+          toast(`Joker is now the ${p + g.indexOf(e)}. Tap again to move it.`),
+          render());
+      }
+      function sortRack(e) {
+        const t = { k: 0, b: 1, r: 2, o: 3, j: 9 };
+        (rackOrder.sort((n, o) => {
+          const r = TILES[n],
+            s = TILES[o];
+          return "run" === e ? t[r.c] - t[s.c] || r.n - s.n : r.n - s.n || t[r.c] - t[s.c];
+        }),
+          render());
+      }
+      (zoomLevel < 0 || zoomLevel > 2) && (zoomLevel = 0);
+      let suppressClick = !1,
+        dragActive = !1;
+      function attachRackDrag() {
+        const e = document.getElementById("rackTiles");
+        e &&
+          (e.addEventListener(
+            "touchmove",
+            (e) => {
+              dragActive && e.preventDefault();
+            },
+            { passive: !1 },
+          ),
+          e.querySelectorAll('.tile[data-loc="rack"]').forEach((t) => {
+            t.addEventListener("pointerdown", (n) => startRackDrag(n, t, e));
+          }));
+      }
+      function startRackDrag(e, t, n) {
+        if ("mouse" === e.pointerType && 0 !== e.button) return;
+        const o = e.clientX,
+          r = e.clientY,
+          s = t.getBoundingClientRect(),
+          i = o - s.left,
+          a = r - s.top;
+        let l = !1,
+          c = null,
+          d = !1;
+        const u = setTimeout(() => {
+            d ||
+              ((l = !0),
+              (dragActive = !0),
+              (suppressClick = !0),
+              (c = t.cloneNode(!0)),
+              c.classList.remove("sel", "drag-ghost"),
+              c.classList.add("drag-clone"),
+              (c.style.width = s.width + "px"),
+              (c.style.height = s.height + "px"),
+              (c.style.left = o - i + "px"),
+              (c.style.top = r - a + "px"),
+              document.body.appendChild(c),
+              t.classList.add("drag-ghost"));
+          }, 180),
+          m = (e) => {
+            const n = e.clientX - o,
+              s = e.clientY - r;
+            if (!l) return void (Math.hypot(n, s) > 10 && ((d = !0), clearTimeout(u), f()));
+            (e.preventDefault(),
+              (c.style.left = e.clientX - i + "px"),
+              (c.style.top = e.clientY - a + "px"));
+            const m = document.elementFromPoint(e.clientX, e.clientY),
+              p = m && m.closest ? m.closest('#rackTiles .tile[data-loc="rack"]') : null;
+            if (p && p !== t) {
+              const n = p.getBoundingClientRect(),
+                o = e.clientX < n.left + n.width / 2;
+              p.parentNode.insertBefore(t, o ? p : p.nextSibling);
+            }
+          },
+          p = () => {
+            (clearTimeout(u),
+              l &&
+                ((rackOrder = [...n.querySelectorAll('.tile[data-loc="rack"]')].map(
+                  (e) => e.dataset.tile,
+                )),
+                c && c.remove(),
+                t.classList.remove("drag-ghost"),
+                (dragActive = !1),
+                setTimeout(() => {
+                  suppressClick = !1;
+                }, 60),
+                render()),
+              f());
+          },
+          f = () => {
+            (window.removeEventListener("pointermove", m),
+              window.removeEventListener("pointerup", p),
+              window.removeEventListener("pointercancel", p));
+          };
+        (window.addEventListener("pointermove", m),
+          window.addEventListener("pointerup", p),
+          window.addEventListener("pointercancel", p));
+      }
+      function validateEndTurn() {
+        const e = session.player;
+        if (!work || 0 === work.placed.size) return "Play at least one tile, or draw.";
+        for (const e of work.table)
+          if (!interpretSet(e)) return "An invalid set is on the table. Fix it or reset.";
+        if (!committed.melded[e]) {
+          let e = 0;
+          for (const t of work.table) {
+            if (t.some((e) => work.placed.has(e))) {
+              if (!t.every((e) => work.placed.has(e)))
+                return "Your opening meld must use only your own tiles.";
+              e += interpretSet(t).value;
+            }
+          }
+          if (e < 30) return `Opening meld is ${e} points — you need 30+. Add more or draw.`;
+        }
+        return null;
+      }
+      async function actionEndTurn() {
+        const e = validateEndTurn();
+        if (e) return void toast(e);
+        const t = session.player,
+          n = 1 === t ? 2 : 1,
+          o = JSON.parse(JSON.stringify(committed));
+        ((o.table = work.table.map((e) => {
+          const t = interpretSet(e);
+          return t ? t.order : e;
+        })),
+          (o.racks[t] = [...work.rack]),
+          (o.melded[t] = !0),
+          (o.last = { player: t, kind: "played", tiles: [...work.placed] }),
+          (o.turnStart = Date.now()),
+          0 === o.racks[t].length
+            ? ((o.phase = "over"),
+              (o.winner = t),
+              (o.scores = o.scores || { 1: 0, 2: 0 }),
+              (o.scores[t] += 1))
+            : (o.turn = n),
+          await commitState(o));
+      }
+      async function actionDraw() {
+        const e = session.player,
+          t = 1 === e ? 2 : 1;
+        if (
+          work &&
+          work.placed.size > 0 &&
+          !confirm("Drawing ends your turn and undoes your moves. Draw?")
+        )
+          return;
+        const n = JSON.parse(JSON.stringify(committed));
+        ((n.last = { player: e, kind: n.pool.length > 0 ? "drew" : "passed" }),
+          n.pool.length > 0 && n.racks[e].push(n.pool.shift()),
+          (n.turn = t),
+          (n.turnStart = Date.now()),
+          await commitState(n));
+      }
+      let expiredForVersion = -1;
+      async function autoExpire() {
+        if (!isMyTurn()) return;
+        const e = session.player,
+          t = 1 === e ? 2 : 1,
+          n = JSON.parse(JSON.stringify(committed));
+        ((n.last = { player: e, kind: "timeout" }),
+          n.pool.length > 0 && n.racks[e].push(n.pool.shift()),
+          (n.turn = t),
+          (n.turnStart = Date.now()),
+          toast("Time! You drew a tile and your turn ended."),
+          await commitState(n));
+      }
+      async function actionRematch() {
+        const e = committed,
+          t = 1 === e.winner ? 2 : 1,
+          n = newGameState(e.names, t, e.scores || { 1: 0, 2: 0 });
+        await commitState(n);
+      }
+      async function commitState(e) {
+        try {
+          if (!(await sbCommit(session.code, version, e)))
+            return (toast("Out of sync — refreshing…"), void (await pollOnce(!0)));
+          ((committed = e),
+            (version += 1),
+            (work = null),
+            (snapshot = null),
+            (sel = { from: null, ids: [] }),
+            render());
+        } catch (e) {
+          toast("Connection hiccup. Check signal and try again.");
+        }
+      }
+      function genCode() {
+        const e = "ABCDEFGHJKMNPQRSTUVWXYZ";
+        let t = "";
+        for (let n = 0; n < 4; n++) t += e[Math.floor(23 * Math.random())];
+        return t;
+      }
+      async function createRoom(e) {
+        const t = genCode(),
+          n = { phase: "waiting", names: { 1: e, 2: null } };
+        (await sbCreate(t, n),
+          saveSession({ code: t, player: 1, name: e }),
+          (committed = n),
+          (version = 1),
+          (screen = "waiting"),
+          render(),
+          startPolling());
+      }
+      async function joinRoom(e, t) {
+        if (!/^[A-Z]{4}$/.test(t)) throw new Error("Enter the 4-letter room code.");
+        const n = await sbGet(t);
+        if (!n) throw new Error("No game found with that code.");
+        if ("waiting" !== n.state.phase) {
+          if (n.state.names && n.state.names[2] === e) saveSession({ code: t, player: 2, name: e });
+          else {
+            if (!n.state.names || n.state.names[1] !== e)
+              throw new Error("That game already has two players.");
+            saveSession({ code: t, player: 1, name: e });
+          }
+          return (
+            (committed = n.state),
+            (version = n.version),
+            (screen = "game"),
+            render(),
+            void startPolling()
+          );
+        }
+        const o = newGameState({ 1: n.state.names[1], 2: e }, 1);
+        if (!(await sbCommit(t, n.version, o)))
+          throw new Error("Someone beat you to it — try again.");
+        (saveSession({ code: t, player: 2, name: e }),
+          (committed = o),
+          (version = n.version + 1),
+          (screen = "game"),
+          render(),
+          startPolling());
+      }
+      function leaveGame() {
+        (stopPolling(),
+          clearSession(),
+          (committed = null),
+          (work = null),
+          (sel = { from: null, ids: [] }),
+          (rackOrder = []),
+          (screen = "lobby"),
+          render());
+      }
+      async function pollOnce(e) {
+        if (session)
+          try {
+            const t = await sbGet(session.code);
+            if (!t) return;
+            if (t.version > version || e) {
+              const n = isMyTurn(),
+                o = committed && "over" === committed.phase;
+              if (
+                ((committed = t.state),
+                (version = t.version),
+                (!e && n) || ((work = null), (snapshot = null), (sel = { from: null, ids: [] })),
+                "waiting" !== committed.phase && "waiting" === screen)
+              )
+                ((screen = "game"), notifyTurn("Game on — your opponent joined."));
+              else if (!n && isMyTurn()) {
+                const e = lastMoveText(committed.last);
+                notifyTurn("Your turn" + (e ? " — " + e.toLowerCase() : ""));
+              } else
+                o ||
+                  "over" !== committed.phase ||
+                  notifyTurn(
+                    committed.winner === session.player
+                      ? "You won!"
+                      : (committed.names[committed.winner] || "Opponent") + " won.",
+                  );
+              render();
+            }
+          } catch (e) {}
+      }
+      function requestNotifyPermission() {
+        try {
+          "Notification" in window &&
+            "default" === Notification.permission &&
+            Notification.requestPermission();
+        } catch (e) {}
+      }
+      function notifyTurn(e) {
+        toast(e, 3500);
+        try {
+          navigator.vibrate && navigator.vibrate(200);
+        } catch (e) {}
+        try {
+          "Notification" in window &&
+            "granted" === Notification.permission &&
+            document.hidden &&
+            new Notification("Rummikub", { body: e });
+        } catch (e) {}
+      }
+      let tickTimer = null;
+      function updateTimerDisplay() {
+        const e = document.getElementById("timerEl");
+        if (!e || !committed || "playing" !== committed.phase) return;
+        const t = turnRemaining(),
+          n = Math.ceil(t / 1e3);
+        ((e.textContent = Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0")),
+          e.classList.toggle("timer-warn", n <= 10));
+      }
+      function startTicking() {
+        (stopTicking(),
+          (tickTimer = setInterval(() => {
+            "game" === screen &&
+              committed &&
+              "playing" === committed.phase &&
+              (updateTimerDisplay(),
+              isMyTurn() && speakCountdown(Math.ceil(turnRemaining() / 1e3)),
+              isMyTurn() &&
+                turnRemaining() <= 0 &&
+                expiredForVersion !== version &&
+                ((expiredForVersion = version), autoExpire()));
+          }, 1e3)));
+      }
+      function stopTicking() {
+        (tickTimer && clearInterval(tickTimer), (tickTimer = null));
+      }
+      let lastSpoken = -1;
+      function speakCountdown(e) {
+        if (e > 5 || e < 1) e > 5 && (lastSpoken = -1);
+        else if (e !== lastSpoken) {
+          lastSpoken = e;
+          try {
+            if ("speechSynthesis" in window) {
+              window.speechSynthesis.cancel();
+              const t = new SpeechSynthesisUtterance(String(e));
+              ((t.rate = 1.15), window.speechSynthesis.speak(t));
+            }
+          } catch (e) {}
+          try {
+            navigator.vibrate && navigator.vibrate(80);
+          } catch (e) {}
+        }
+      }
+      function startPolling() {
+        (stopPolling(), (pollTimer = setInterval(() => pollOnce(), 1500)), startTicking());
+      }
+      function stopPolling() {
+        (pollTimer && clearInterval(pollTimer), (pollTimer = null), stopTicking());
+      }
+      (document.addEventListener("visibilitychange", () => {
+        document.hidden || pollOnce();
+      }),
+        (async function () {
+          if (session) {
+            try {
+              const e = await sbGet(session.code);
+              if (e)
+                return (
+                  (committed = e.state),
+                  (version = e.version),
+                  (screen = "waiting" === e.state.phase ? "waiting" : "game"),
+                  render(),
+                  void startPolling()
+                );
+            } catch (e) {}
+            clearSession();
+          }
+          render();
+        })());
+    </script>
+  </body>
 </html>
