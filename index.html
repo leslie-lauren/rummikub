@@ -312,13 +312,22 @@
         opacity: 0.75;
         line-height: 1.5;
       }
+      /* --tw is the width of a tile on the table; fitTable() shrinks it until the
+         whole table fits on screen. Every size inside the table derives from it. */
       .table-area {
+        --tw: 40px;
         flex: 1;
         overflow-y: auto;
         padding: 14px 12px 8px;
         -webkit-overflow-scrolling: touch;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        align-items: flex-start;
+        gap: calc(var(--tw) * 0.1) 0;
       }
       .table-empty {
+        width: 100%;
         text-align: center;
         opacity: 0.4;
         font-weight: 700;
@@ -328,10 +337,10 @@
       .tset {
         display: flex;
         flex-wrap: wrap;
-        gap: 5px;
-        padding: 8px;
-        border-radius: 12px;
-        margin-bottom: 10px;
+        max-width: 100%;
+        gap: calc(var(--tw) * 0.125);
+        padding: calc(var(--tw) * 0.2);
+        border-radius: calc(var(--tw) * 0.3);
         border: 1.5px dashed transparent;
         transition:
           border-color 0.15s,
@@ -509,44 +518,22 @@
         border: 1px solid rgba(201, 162, 75, 0.35);
         flex: none;
       }
-      .table-area.zoomed .tile {
-        width: 27px;
-        height: 38px;
-        padding-top: 4px;
-        border-radius: 5px;
+      .table-area .tile {
+        width: var(--tw);
+        height: calc(var(--tw) * 1.4);
+        padding-top: calc(var(--tw) * 0.17);
+        border-radius: calc(var(--tw) * 0.175);
       }
-      .table-area.zoomed .tile .num {
-        font-size: 14px;
+      .table-area .tile .num {
+        font-size: calc(var(--tw) * 0.55);
       }
-      .table-area.zoomed .tile .dot {
-        width: 4px;
-        height: 4px;
-        bottom: 4px;
+      .table-area .tile.joker .num {
+        font-size: calc(var(--tw) * 0.6);
       }
-      .table-area.zoomed .tset {
-        gap: 4px;
-        padding: 6px;
-        margin-bottom: 7px;
-      }
-      .table-area.zoomed2 .tile {
-        width: 20px;
-        height: 28px;
-        padding-top: 3px;
-        border-radius: 4px;
-      }
-      .table-area.zoomed2 .tile .num {
-        font-size: 11px;
-      }
-      .table-area.zoomed2 .tile .dot {
-        width: 3px;
-        height: 3px;
-        bottom: 3px;
-      }
-      .table-area.zoomed2 .tset {
-        gap: 3px;
-        padding: 4px;
-        margin-bottom: 5px;
-        border-radius: 8px;
+      .table-area .tile .dot {
+        width: calc(var(--tw) * 0.17);
+        height: calc(var(--tw) * 0.17);
+        bottom: calc(var(--tw) * 0.19);
       }
       .action-bar {
         display: flex;
@@ -634,6 +621,23 @@
         max-height: 138px;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
+      }
+      .rack-tiles.compact {
+        gap: 4px;
+      }
+      .rack-tiles.compact .tile {
+        width: 30px;
+        height: 42px;
+        padding-top: 5px;
+        border-radius: 5px;
+      }
+      .rack-tiles.compact .tile .num {
+        font-size: 16px;
+      }
+      .rack-tiles.compact .tile .dot {
+        width: 5px;
+        height: 5px;
+        bottom: 5px;
       }
       .toast {
         position: fixed;
@@ -973,12 +977,40 @@
         };
       }
       const TURN_MS = 12e4;
-      let zoomLevel = 0;
+      // Fit mode (the default) shrinks tiles so the whole table and rack stay on
+      // screen; big mode keeps them full size and scrolls instead.
+      const TILE_MAX = 40,
+        TILE_MIN = 24;
+      let bigTiles = !1;
       try {
-        zoomLevel = parseInt(localStorage.getItem("rmk_zoom"), 10) || 0;
+        bigTiles = "big" === localStorage.getItem("rmk_zoom");
       } catch (e) {}
-      function zoomClass() {
-        return 1 === zoomLevel ? " zoomed" : 2 === zoomLevel ? " zoomed2" : "";
+      function fitTiles() {
+        const table = document.getElementById("tableArea"),
+          rack = document.getElementById("rackTiles");
+        if (!table || !rack) return;
+        // The rack first: its height decides how much room the table gets.
+        (rack.classList.remove("compact"),
+          bigTiles || rack.scrollHeight <= rack.clientHeight + 1 || rack.classList.add("compact"));
+        let width = TILE_MAX;
+        table.style.setProperty("--tw", width + "px");
+        if (!bigTiles)
+          for (; width > TILE_MIN && table.scrollHeight > table.clientHeight + 1; )
+            table.style.setProperty("--tw", --width + "px");
+      }
+      // The table's own height changes without a redraw (the font arriving, the
+      // header wrapping, the phone turning), and each time the fit is redone.
+      let tableWatcher = null;
+      function watchTableSize(table) {
+        (tableWatcher && tableWatcher.disconnect(), (tableWatcher = null));
+        if (!table || !("ResizeObserver" in window)) return;
+        let height = table.clientHeight,
+          width = table.clientWidth;
+        ((tableWatcher = new ResizeObserver(() => {
+          (table.clientHeight === height && table.clientWidth === width) ||
+            (fitTiles(), (height = table.clientHeight), (width = table.clientWidth));
+        })),
+          tableWatcher.observe(table));
       }
       function turnRemaining() {
         if (!clockRunning()) return TURN_MS;
@@ -1209,11 +1241,16 @@
             n.last && "played" === n.last.kind
               ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
               : "";
-        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn">${2 === zoomLevel ? "&#8853;" : "&#8854;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h ? `<div class="last-banner">${h}${w}</div>` : ""}\n    <div class="table-area${zoomClass()}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${"over" === n.phase ? `<div class="overlay">\n      <h2>${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "Opponent") + " wins"}</h2>\n      <p>${n.winner === e ? "Clean rack. Well played." : "The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e] > g[t] ? " leading" : ""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t] > g[e] ? " leading" : ""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="lobbyBtn">All games</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>` : ""}\n  `),
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h ? `<div class="last-banner">${h}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${"over" === n.phase ? `<div class="overlay">\n      <h2>${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "Opponent") + " wins"}</h2>\n      <p>${n.winner === e ? "Clean rack. Well played." : "The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e] > g[t] ? " leading" : ""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t] > g[e] ? " leading" : ""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="lobbyBtn">All games</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>` : ""}\n  `),
           bindGameEvents());
         const b = document.getElementById("tableArea"),
           y = document.getElementById("rackTiles");
-        (b && (b.scrollTop = l), y && (y.scrollTop = c), updateTimerDisplay(), updateBadge());
+        (fitTiles(),
+          watchTableSize(b),
+          b && (b.scrollTop = l),
+          y && (y.scrollTop = c),
+          updateTimerDisplay(),
+          updateBadge());
       }
       function updateBadge() {
         const el = document.getElementById("gamesBadge");
@@ -1260,11 +1297,16 @@
           e("deleteBtn") && (e("deleteBtn").onclick = actionDeleteGame),
           e("zoomBtn") &&
             (e("zoomBtn").onclick = () => {
-              zoomLevel = (zoomLevel + 1) % 3;
+              bigTiles = !bigTiles;
               try {
-                localStorage.setItem("rmk_zoom", String(zoomLevel));
+                localStorage.setItem("rmk_zoom", bigTiles ? "big" : "fit");
               } catch (e) {}
-              render();
+              (toast(
+                bigTiles
+                  ? "Big tiles. Scroll to see the whole table."
+                  : "Tiles shrink to keep everything on screen.",
+              ),
+                render());
             }));
       }
       function ensureWork() {
@@ -1391,7 +1433,6 @@
         }),
           render());
       }
-      (zoomLevel < 0 || zoomLevel > 2) && (zoomLevel = 0);
       let suppressClick = !1,
         dragActive = !1;
       function attachRackDrag() {
@@ -1802,16 +1843,22 @@
       function stopTicking() {
         (tickTimer && clearInterval(tickTimer), (tickTimer = null));
       }
-      let lastSpoken = -1;
+      let lastSpoken = -1,
+        spokenNow = null;
       function speakCountdown(e) {
-        if (e > 5 || e < 1) e > 5 && (lastSpoken = -1);
+        if (e > 10 || e < 1) e > 10 && (lastSpoken = -1);
         else if (e !== lastSpoken) {
           lastSpoken = e;
           try {
             if ("speechSynthesis" in window) {
-              window.speechSynthesis.cancel();
-              const t = new SpeechSynthesisUtterance(String(e));
-              ((t.rate = 1.15), window.speechSynthesis.speak(t));
+              const synth = window.speechSynthesis;
+              // Only cut off a number that is still being spoken: cancelling an idle
+              // voice makes some phones drop the next number.
+              (synth.speaking || synth.pending) && synth.cancel();
+              synth.paused && synth.resume();
+              // Kept in a variable so the browser cannot drop it before it is spoken.
+              spokenNow = new SpeechSynthesisUtterance(String(e));
+              ((spokenNow.rate = 1.15), synth.speak(spokenNow));
             }
           } catch (e) {}
           try {
@@ -1819,6 +1866,29 @@
           } catch (e) {}
         }
       }
+      // Phones only let a page speak once the player has tapped it, and iPhones only
+      // if the first speech starts inside a tap. The countdown speaks from a timer,
+      // so the first tap says a silent nothing to unlock the voice for later.
+      let voicePrimed = !1;
+      function primeVoice() {
+        if (voicePrimed) return;
+        voicePrimed = !0;
+        try {
+          if ("speechSynthesis" in window) {
+            const t = new SpeechSynthesisUtterance("");
+            ((t.volume = 0), window.speechSynthesis.speak(t));
+          }
+        } catch (e) {}
+      }
+      (document.addEventListener("touchend", primeVoice, { passive: !0 }),
+        document.addEventListener("click", primeVoice),
+        // Phones can lock the voice again while the page is in the background.
+        document.addEventListener("visibilitychange", () => {
+          document.hidden || (voicePrimed = !1);
+        }),
+        window.addEventListener("resize", () => {
+          "game" === screen && fitTiles();
+        }));
       function startPolling() {
         (stopPolling(), (pollTimer = setInterval(() => pollOnce(), 1500)), startTicking());
       }
