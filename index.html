@@ -2364,14 +2364,14 @@
         const pause = committed.paused,
           them = oppName(session, committed);
         if ("waiting" !== committed.phase && "waiting" === screen)
-          ((screen = "game"), notifyTurn("Game on — your opponent joined."));
+          ((screen = "game"), notifyTurn("Game on — your opponent joined.", isMyTurn()));
         else if (!wasPaused && pause)
           pause.by !== session.player && notifyTurn(`${them} paused the game.`);
         else if (wasPaused && !pause && "playing" === committed.phase)
-          notifyTurn("Game resumed." + (isMyTurn() ? " Your turn." : ""));
+          notifyTurn("Game resumed." + (isMyTurn() ? " Your turn." : ""), isMyTurn());
         else if (!wasMyTurn && isMyTurn()) {
           const e = lastMoveText(committed.last);
-          notifyTurn("Your turn" + (e ? ". " + e + "." : ""));
+          notifyTurn("Your turn" + (e ? ". " + e + "." : ""), !0);
         }
         render();
         // A round that just ended is announced by the celebration, or by a message
@@ -2388,7 +2388,7 @@
           mine = myTurnIn(entry, after),
           code = entry.code;
         "waiting" === before.phase && "waiting" !== after.phase
-          ? notifyTurn(`${them} joined game ${code}` + (mine ? " — your turn" : "."))
+          ? notifyTurn(`${them} joined game ${code}` + (mine ? " — your turn" : "."), mine)
           : "over" === after.phase && "over" !== before.phase
             ? notifyTurn(
                 after.winner === entry.player
@@ -2400,8 +2400,8 @@
             : !before.paused && after.paused
               ? after.paused.by !== entry.player && notifyTurn(`${them} paused game ${code}.`)
               : before.paused && !after.paused
-                ? notifyTurn(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""))
-                : mine && !myTurnIn(entry, before) && notifyTurn(`Your turn vs ${them}`);
+                ? notifyTurn(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""), mine)
+                : mine && !myTurnIn(entry, before) && notifyTurn(`Your turn vs ${them}`, !0);
       }
       // ---- The win celebration: a short reel of scenes played over the finished game.
 
@@ -2686,8 +2686,28 @@
             Notification.requestPermission();
         } catch (e) {}
       }
-      function notifyTurn(e) {
-        (toast(e, 4500, !0), chime());
+      // "Your turn" in Japanese (anata no ban desu), spoken just after the chime.
+      const YOUR_TURN_SPOKEN = "あなたの番です";
+      let turnVoice = null;
+      function sayYourTurn() {
+        try {
+          if (!("speechSynthesis" in window)) return;
+          const synth = window.speechSynthesis,
+            // Naming a Japanese voice helps devices that would otherwise read the
+            // words with their default one; the language tag covers the rest.
+            voice = synth.getVoices().find((v) => /^ja\b/i.test(v.lang));
+          (synth.paused && synth.resume(),
+            // Kept in a variable so the browser cannot drop it before it is spoken.
+            (turnVoice = new SpeechSynthesisUtterance(YOUR_TURN_SPOKEN)),
+            (turnVoice.lang = "ja-JP"),
+            voice && (turnVoice.voice = voice),
+            synth.speak(turnVoice));
+        } catch (e) {}
+      }
+      // myTurn: the news is that it is now this player's turn, which is also said
+      // out loud.
+      function notifyTurn(e, myTurn) {
+        (toast(e, 4500, !0), chime(), myTurn && setTimeout(sayYourTurn, 450));
         try {
           navigator.vibrate && navigator.vibrate(200);
         } catch (e) {}
