@@ -143,6 +143,82 @@
         max-width: 300px;
         line-height: 1.5;
       }
+      .games {
+        width: 100%;
+        max-width: 320px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .games-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        text-align: center;
+        color: var(--brass);
+      }
+      .games-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 36dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .game-row {
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex: none;
+        width: 100%;
+        text-align: left;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        border-radius: 12px;
+        color: var(--ink);
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      .game-row.mine {
+        border-color: var(--brass);
+        background: rgba(201, 162, 75, 0.12);
+      }
+      .game-main {
+        min-width: 0;
+      }
+      .game-opp {
+        display: block;
+        font-weight: 900;
+        font-size: 16px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .game-code {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        color: var(--brass);
+      }
+      .game-status {
+        flex: none;
+        font-size: 12.5px;
+        font-weight: 800;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .game-row.mine .game-status {
+        opacity: 1;
+        background: var(--brass);
+        color: #241c08;
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
       .waiting-code {
         font-size: 52px;
         font-weight: 900;
@@ -177,10 +253,49 @@
         gap: 1px;
       }
       .hdr-room {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.22em;
         color: var(--brass);
+        white-space: nowrap;
+      }
+      /* Padding enlarges the tap area; the negative margin keeps the row its size. */
+      .back-link,
+      .del-link {
+        font: inherit;
+        background: none;
+        border: none;
+        padding: 8px 6px;
+        margin: -8px -6px;
+        cursor: pointer;
+      }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: inherit;
+        letter-spacing: inherit;
+      }
+      .del-link {
+        color: #e8a598;
+        letter-spacing: 0;
+      }
+      .badge {
+        min-width: 15px;
+        height: 15px;
+        padding: 0 4px;
+        border-radius: 8px;
+        background: var(--c-r);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 900;
+        line-height: 15px;
+        letter-spacing: 0;
+        text-align: center;
       }
       .hdr-turn {
         font-size: 15px;
@@ -543,6 +658,9 @@
       .toast.show {
         opacity: 1;
       }
+      .toast.low {
+        bottom: calc(24px + var(--sab));
+      }
       .overlay {
         position: fixed;
         inset: 0;
@@ -713,15 +831,111 @@
         if (!o.ok) throw new Error("network");
         return (await o.json()).length > 0;
       }
-      let session = null;
-      try {
-        session = JSON.parse(localStorage.getItem("rmk_session") || "null");
-      } catch (e) {}
-      function saveSession(e) {
-        ((session = e), localStorage.setItem("rmk_session", JSON.stringify(e)));
+      async function sbGetMany(codes) {
+        const res = await fetch(
+          `${SB_URL}/rest/v1/${TABLE}?code=in.(${codes.join(",")})&select=code,state,version`,
+          { headers: sbHeaders },
+        );
+        if (!res.ok) throw new Error("network");
+        const rows = await res.json();
+        if (!Array.isArray(rows)) throw new Error("network");
+        return rows;
       }
-      function clearSession() {
-        ((session = null), localStorage.removeItem("rmk_session"));
+      // True only if the row was really removed. The table's access rules may not let
+      // the app delete rows, in which case the request succeeds and removes nothing.
+      async function sbDelete(code) {
+        const res = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
+          method: "DELETE",
+          headers: { ...sbHeaders, Prefer: "return=representation" },
+        });
+        if (!res.ok) return false;
+        const rows = await res.json();
+        return Array.isArray(rows) && rows.length > 0;
+      }
+      // Fallback for sbDelete: overwrite the room with a marker that every player's
+      // app treats as deleted. Not conditional on the version, so a move made at the
+      // same moment cannot keep the game alive.
+      async function sbMarkDeleted(code, room, player) {
+        const res = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
+          method: "PATCH",
+          headers: sbHeaders,
+          body: JSON.stringify({
+            state: { ...room.state, phase: "deleted", deletedBy: player },
+            version: room.version + 1,
+            updated_at: new Date().toISOString(),
+          }),
+        });
+        if (!res.ok) throw new Error("network");
+      }
+      function isGone(room) {
+        return !room || !room.state || "deleted" === room.state.phase;
+      }
+
+      // Every game this device has joined, newest first: [{ code, player, name, seenTurn }].
+      // Read from storage each time so several tabs stay in step.
+      const GAMES_KEY = "rmk_games",
+        ACTIVE_KEY = "rmk_active";
+      function readGames() {
+        try {
+          const list = JSON.parse(localStorage.getItem(GAMES_KEY) || "[]");
+          if (Array.isArray(list)) return list.filter((g) => g && g.code && g.player);
+        } catch (e) {}
+        return [];
+      }
+      function writeGames(list) {
+        localStorage.setItem(GAMES_KEY, JSON.stringify(list));
+      }
+      function findGame(code) {
+        return readGames().find((g) => g.code === code) || null;
+      }
+      function addGame(entry) {
+        writeGames([entry, ...readGames().filter((g) => g.code !== entry.code)]);
+      }
+      function updateGame(entry) {
+        writeGames(readGames().map((g) => (g.code === entry.code ? entry : g)));
+      }
+      function forgetGame(code) {
+        (writeGames(readGames().filter((g) => g.code !== code)),
+          delete rooms[code],
+          delete uiStash[code]);
+      }
+      // The game to reopen on the next launch, if one was on screen.
+      function setActive(code) {
+        code ? localStorage.setItem(ACTIVE_KEY, code) : localStorage.removeItem(ACTIVE_KEY);
+      }
+      // Carry over the game saved by the single-game version of the app.
+      try {
+        const old = JSON.parse(localStorage.getItem("rmk_session") || "null");
+        (old && old.code && old.player && (findGame(old.code) || addGame(old), setActive(old.code)),
+          localStorage.removeItem("rmk_session"));
+      } catch (e) {}
+
+      // session is the game open on screen (null in the lobby); committed and version
+      // are that game's latest server state.
+      let session = null;
+      const rooms = {}, // code -> latest { state, version } seen for each of my games
+        uiStash = {}, // code -> rack order and unfinished move of a game left open
+        deleting = new Set(); // codes this device is in the middle of deleting
+      function setCommitted(state, ver) {
+        ((committed = state), (version = ver), (rooms[session.code] = { state, version: ver }));
+      }
+      function oppName(entry, state) {
+        return (state.names && state.names[1 === entry.player ? 2 : 1]) || "Opponent";
+      }
+      function myTurnIn(entry, state) {
+        return "playing" === state.phase && state.turn === entry.player;
+      }
+      // Other games that are waiting on this player.
+      function awaitingMe() {
+        return readGames().filter(
+          (g) =>
+            !(session && session.code === g.code) &&
+            rooms[g.code] &&
+            myTurnIn(g, rooms[g.code].state),
+        ).length;
+      }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
       }
       let committed = null,
         version = 0,
@@ -767,8 +981,43 @@
         return 1 === zoomLevel ? " zoomed" : 2 === zoomLevel ? " zoomed2" : "";
       }
       function turnRemaining() {
+        if (!clockRunning()) return TURN_MS;
         const e = committed && committed.turnStart ? committed.turnStart : Date.now();
         return Math.max(0, 12e4 - (Date.now() - e));
+      }
+      // With several games going, a turn can arrive while its player is in another
+      // game. So their clock starts when they first see the turn, not when the
+      // opponent moved: seenTurn records the turn this device has started timing.
+      const CLOCK_GRACE_MS = 5e3;
+      let clockPending = null;
+      function clockRunning() {
+        return !isMyTurn() || session.seenTurn === committed.turnStart;
+      }
+      function markTurnSeen() {
+        ((session.seenTurn = committed.turnStart), updateGame(session));
+      }
+      function startClockIfNeeded() {
+        if ("game" !== screen || clockRunning() || clockPending) return;
+        if (Date.now() - committed.turnStart <= CLOCK_GRACE_MS) return void markTurnSeen();
+        const code = session.code,
+          base = version,
+          next = { ...committed, turnStart: Date.now() };
+        clockPending = sbCommit(code, base, next)
+          .then((ok) => {
+            if (!ok) return;
+            // Record it even if the player has already switched to another game.
+            const entry = findGame(code);
+            entry && ((entry.seenTurn = next.turnStart), updateGame(entry));
+            session &&
+              session.code === code &&
+              ((session.seenTurn = next.turnStart),
+              version === base && setCommitted(next, base + 1),
+              updateTimerDisplay());
+          })
+          .catch(() => {})
+          .finally(() => {
+            clockPending = null;
+          });
       }
       function lastMoveText(e) {
         if (!e) return null;
@@ -794,6 +1043,7 @@
         return `<div class="${o.join(" ")}" data-tile="${e}" data-loc="${t.loc || ""}" data-set="${t.set ?? ""}">\n    <span class="num">${r}</span>${n.j ? "" : '<span class="dot"></span>'}\n  </div>`;
       }
       function render() {
+        toastEl.classList.toggle("low", "game" !== screen);
         return "lobby" === screen
           ? renderLobby()
           : "create" === screen
@@ -806,9 +1056,61 @@
                   ? renderGame()
                   : void 0;
       }
+      // One line of the lobby's game list. rank orders the list: games waiting on
+      // this player first.
+      function gameSummary(entry) {
+        const room = rooms[entry.code];
+        if (!room) return { title: "Loading…", status: "", rank: 2 };
+        const state = room.state,
+          title = "vs " + oppName(entry, state);
+        return "waiting" === state.phase
+          ? { title: "Waiting for opponent", status: "Not started", rank: 3 }
+          : "over" === state.phase
+            ? { title, status: state.winner === entry.player ? "You won" : "They won", rank: 4 }
+            : myTurnIn(entry, state)
+              ? { title, status: "Your turn", mine: !0, rank: 0 }
+              : { title, status: "Their turn", rank: 1 };
+      }
       function renderLobby() {
         const e = ["r11a", "b11a", "o11a", "k11a"].map((e) => tileHTML(e, { small: !0 })).join("");
-        ((app.innerHTML = `<div class="lobby">\n    <div class="lobby-tiles">${e}</div>\n    <div class="wordmark">Rummikub</div>\n    <button class="btn" id="goCreate">New game</button>\n    <button class="btn ghost" id="goJoin">Join with code</button>\n    <div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>\n  </div>`),
+        const games = readGames()
+            .map((entry, i) => ({ entry, i, ...gameSummary(entry) }))
+            .sort((a, b) => a.rank - b.rank || a.i - b.i),
+          rows = games
+            .map(
+              (g) => `<button class="game-row${g.mine ? " mine" : ""}" data-code="${g.entry.code}">
+        <span class="game-main">
+          <span class="game-opp">${esc(g.title)}</span>
+          <span class="game-code">${g.entry.code}</span>
+        </span>
+        <span class="game-status">${esc(g.status)}</span>
+      </button>`,
+            )
+            .join(""),
+          list = document.getElementById("gamesList"),
+          scroll = list ? list.scrollTop : 0;
+        ((app.innerHTML = `<div class="lobby">
+    <div class="lobby-tiles">${e}</div>
+    <div class="wordmark">Rummikub</div>
+    ${
+      games.length
+        ? `<div class="games">
+      <div class="games-label">Your games</div>
+      <div class="games-list" id="gamesList">${rows}</div>
+    </div>`
+        : ""
+    }
+    <button class="btn" id="goCreate">New game</button>
+    <button class="btn ghost" id="goJoin">Join with code</button>
+    ${games.length ? "" : '<div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>'}
+  </div>`),
+          games.length && (document.getElementById("gamesList").scrollTop = scroll),
+          app.querySelectorAll(".game-row").forEach((row) => {
+            row.onclick = () =>
+              openGame(row.dataset.code).catch(() =>
+                toast("Connection hiccup. Check signal and try again."),
+              );
+          }),
           (document.getElementById("goCreate").onclick = () => {
             ((screen = "create"), render());
           }),
@@ -817,7 +1119,8 @@
           }));
       }
       function renderNameForm(e) {
-        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
+        const lastGame = readGames()[0];
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off" value="${lastGame && lastGame.name ? esc(lastGame.name) : ""}">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
           (document.getElementById("backBtn").onclick = () => {
             ((screen = "lobby"), render());
           }),
@@ -838,14 +1141,15 @@
           }));
       }
       function renderWaiting() {
-        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">Room code</div>\n    <div class="waiting-code">${session.code}</div>\n    <div class="note pulse">Waiting for your opponent to join…</div>\n    <button class="btn ghost" id="shareBtn">Share invite</button>\n    <button class="btn ghost" id="leaveBtn">Cancel</button>\n  </div>`),
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">Room code</div>\n    <div class="waiting-code">${session.code}</div>\n    <div class="note pulse">Waiting for your opponent to join…</div>\n    <button class="btn ghost" id="shareBtn">Share invite</button>\n    <button class="btn ghost" id="lobbyBtn">All games</button>\n    <button class="btn ghost" id="leaveBtn">Cancel game</button>\n  </div>`),
+          (document.getElementById("lobbyBtn").onclick = goLobby),
           (document.getElementById("shareBtn").onclick = () => {
             const e = `Rummikub? Join my game — code ${session.code} at ${location.origin}`;
             navigator.share
               ? navigator.share({ text: e }).catch(() => {})
               : (navigator.clipboard.writeText(e), toast("Invite copied"));
           }),
-          (document.getElementById("leaveBtn").onclick = leaveGame));
+          (document.getElementById("leaveBtn").onclick = actionCancelGame));
       }
       function isMyTurn() {
         return committed && "playing" === committed.phase && committed.turn === session.player;
@@ -905,11 +1209,17 @@
             n.last && "played" === n.last.kind
               ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
               : "";
-        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">${session.code}</div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn">${2 === zoomLevel ? "&#8853;" : "&#8854;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h ? `<div class="last-banner">${h}${w}</div>` : ""}\n    <div class="table-area${zoomClass()}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${"over" === n.phase ? `<div class="overlay">\n      <h2>${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "Opponent") + " wins"}</h2>\n      <p>${n.winner === e ? "Clean rack. Well played." : "The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e] > g[t] ? " leading" : ""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t] > g[e] ? " leading" : ""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>` : ""}\n  `),
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <button class="zoom-btn" id="zoomBtn">${2 === zoomLevel ? "&#8853;" : "&#8854;"}</button>\n      <div class="hdr-right">${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30 to open"}${v}</div>\n    </header>\n    ${h ? `<div class="last-banner">${h}${w}</div>` : ""}\n    <div class="table-area${zoomClass()}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${"over" === n.phase ? `<div class="overlay">\n      <h2>${n.winner === e ? "You won! 🏆" : (n.names[n.winner] || "Opponent") + " wins"}</h2>\n      <p>${n.winner === e ? "Clean rack. Well played." : "The next one is yours."}</p>\n      <div class="scoreboard">\n        <div class="score-row${g[e] > g[t] ? " leading" : ""}"><span>${k} (you)</span><span>${g[e]}</span></div>\n        <div class="score-row${g[t] > g[e] ? " leading" : ""}"><span>${s}</span><span>${g[t]}</span></div>\n      </div>\n      <button class="btn" id="rematchBtn">Rematch</button>\n      <button class="btn ghost" id="lobbyBtn">All games</button>\n      <button class="btn ghost" id="exitBtn">Leave</button>\n    </div>` : ""}\n  `),
           bindGameEvents());
         const b = document.getElementById("tableArea"),
           y = document.getElementById("rackTiles");
-        (b && (b.scrollTop = l), y && (y.scrollTop = c), updateTimerDisplay());
+        (b && (b.scrollTop = l), y && (y.scrollTop = c), updateTimerDisplay(), updateBadge());
+      }
+      function updateBadge() {
+        const el = document.getElementById("gamesBadge");
+        if (!el) return;
+        const count = awaitingMe();
+        ((el.textContent = count || ""), el.classList.toggle("hidden", !count));
       }
       function canTargetSet(e) {
         if (!work) return !1;
@@ -945,6 +1255,9 @@
           e("sortGrp") && (e("sortGrp").onclick = () => sortRack("grp")),
           e("rematchBtn") && (e("rematchBtn").onclick = actionRematch),
           e("exitBtn") && (e("exitBtn").onclick = leaveGame),
+          e("backBtn") && (e("backBtn").onclick = goLobby),
+          e("lobbyBtn") && (e("lobbyBtn").onclick = goLobby),
+          e("deleteBtn") && (e("deleteBtn").onclick = actionDeleteGame),
           e("zoomBtn") &&
             (e("zoomBtn").onclick = () => {
               zoomLevel = (zoomLevel + 1) % 3;
@@ -1215,7 +1528,7 @@
           (n.turnStart = Date.now()),
           await commitState(n));
       }
-      let expiredForVersion = -1;
+      let expiredForTurn = null;
       async function autoExpire() {
         if (!isMyTurn()) return;
         const e = session.player,
@@ -1235,11 +1548,16 @@
         await commitState(n);
       }
       async function commitState(e) {
+        const code = session.code;
         try {
-          if (!(await sbCommit(session.code, version, e)))
+          await clockPending;
+          // The player may have switched games while a request was in flight.
+          if (!session || session.code !== code) return;
+          const base = version;
+          if (!(await sbCommit(code, base, e)))
             return (toast("Out of sync — refreshing…"), void (await pollOnce(!0)));
-          ((committed = e),
-            (version += 1),
+          if (!session || session.code !== code) return;
+          (setCommitted(e, base + 1),
             (work = null),
             (snapshot = null),
             (sel = { from: null, ids: [] }),
@@ -1254,85 +1572,191 @@
         for (let n = 0; n < 4; n++) t += e[Math.floor(23 * Math.random())];
         return t;
       }
-      async function createRoom(e) {
-        const t = genCode(),
-          n = { phase: "waiting", names: { 1: e, 2: null } };
-        (await sbCreate(t, n),
-          saveSession({ code: t, player: 1, name: e }),
-          (committed = n),
-          (version = 1),
-          (screen = "waiting"),
-          render(),
-          startPolling());
+      async function createRoom(name) {
+        const code = genCode(),
+          state = { phase: "waiting", names: { 1: name, 2: null } };
+        await sbCreate(code, state);
+        const entry = { code, player: 1, name };
+        (addGame(entry), showGame(entry, { state, version: 1 }));
       }
-      async function joinRoom(e, t) {
-        if (!/^[A-Z]{4}$/.test(t)) throw new Error("Enter the 4-letter room code.");
-        const n = await sbGet(t);
-        if (!n) throw new Error("No game found with that code.");
-        if ("waiting" !== n.state.phase) {
-          if (n.state.names && n.state.names[2] === e) saveSession({ code: t, player: 2, name: e });
-          else {
-            if (!n.state.names || n.state.names[1] !== e)
-              throw new Error("That game already has two players.");
-            saveSession({ code: t, player: 1, name: e });
-          }
-          return (
-            (committed = n.state),
-            (version = n.version),
-            (screen = "game"),
-            render(),
-            void startPolling()
-          );
+      async function joinRoom(name, code) {
+        if (!/^[A-Z]{4}$/.test(code)) throw new Error("Enter the 4-letter room code.");
+        if (findGame(code)) return openGame(code);
+        const room = await sbGet(code);
+        if (isGone(room)) throw new Error("No game found with that code.");
+        let entry,
+          joined = room;
+        if ("waiting" !== room.state.phase) {
+          // Rejoining a game already under way, e.g. from a new phone.
+          const names = room.state.names || {};
+          if (names[2] === name) entry = { code, player: 2, name };
+          else if (names[1] === name) entry = { code, player: 1, name };
+          else throw new Error("That game already has two players.");
+        } else {
+          const state = newGameState({ 1: room.state.names[1], 2: name }, 1);
+          if (!(await sbCommit(code, room.version, state)))
+            throw new Error("Someone beat you to it — try again.");
+          ((entry = { code, player: 2, name }), (joined = { state, version: room.version + 1 }));
         }
-        const o = newGameState({ 1: n.state.names[1], 2: e }, 1);
-        if (!(await sbCommit(t, n.version, o)))
-          throw new Error("Someone beat you to it — try again.");
-        (saveSession({ code: t, player: 2, name: e }),
-          (committed = o),
-          (version = n.version + 1),
-          (screen = "game"),
-          render(),
-          startPolling());
+        (addGame(entry), showGame(entry, joined));
       }
-      function leaveGame() {
-        (stopPolling(),
-          clearSession(),
+      // Put a game on screen. room is its { state, version } as last read.
+      function showGame(entry, room) {
+        ((session = entry), setCommitted(room.state, room.version));
+        const saved = uiStash[entry.code];
+        ((rackOrder = saved ? saved.rackOrder : []),
+          (work =
+            saved && saved.work && saved.version === version && isMyTurn() ? saved.work : null),
+          (snapshot = null),
+          (sel = { from: null, ids: [] }),
+          (screen = "waiting" === committed.phase ? "waiting" : "game"),
+          setActive(entry.code),
+          render(),
+          startClockIfNeeded());
+      }
+      async function openGame(code) {
+        const entry = findGame(code);
+        if (!entry) return void render();
+        const room = rooms[code] || (await sbGet(code));
+        if (isGone(room))
+          return (forgetGame(code), toast(`Game ${code} was deleted.`), void render());
+        showGame(entry, room);
+      }
+      // Take the open game off screen. keep remembers the rack order and any
+      // unfinished move for when the player comes back to it.
+      function closeGame(keep) {
+        (session && keep && (uiStash[session.code] = { rackOrder, work, version }),
+          (session = null),
           (committed = null),
           (work = null),
+          (snapshot = null),
           (sel = { from: null, ids: [] }),
           (rackOrder = []),
           (screen = "lobby"),
-          render());
+          setActive(null));
       }
-      async function pollOnce(e) {
-        if (session)
+      function goLobby() {
+        (closeGame(!0), render());
+      }
+      // Drops the game from this device only; the room stays for the other player.
+      function leaveGame() {
+        const code = session.code;
+        (closeGame(!1), forgetGame(code), render());
+      }
+      // Deletes the room for both players.
+      async function deleteGame(entry) {
+        const code = entry.code;
+        deleting.add(code);
+        try {
+          const room = await sbGet(code);
+          isGone(room) || (await sbDelete(code)) || (await sbMarkDeleted(code, room, entry.player));
+          (session && session.code === code && closeGame(!1), forgetGame(code));
+        } finally {
+          deleting.delete(code);
+        }
+      }
+      async function actionDeleteGame() {
+        const them = oppName(session, committed);
+        if (!confirm(`Delete this game for you and ${them}? This can't be undone.`)) return;
+        try {
+          (await deleteGame(session), toast("Game deleted."));
+        } catch (e) {
+          toast("Connection hiccup. Check signal and try again.");
+        }
+        render();
+      }
+      async function actionCancelGame() {
+        try {
+          await deleteGame(session);
+        } catch (e) {
+          toast("Connection hiccup. Check signal and try again.");
+        }
+        render();
+      }
+      // Refreshes every game on this device in one request: the open game is
+      // redrawn, the others update the lobby list and announce when they need
+      // this player.
+      let pollBusy = !1;
+      async function pollOnce(force) {
+        if (pollBusy && !force) return;
+        // Another tab on this device removed the game that is open here.
+        session && !findGame(session.code) && (closeGame(!1), render());
+        const codes = readGames().map((g) => g.code);
+        if (!codes.length) return;
+        pollBusy = !0;
+        try {
+          let rows;
           try {
-            const t = await sbGet(session.code);
-            if (!t) return;
-            if (t.version > version || e) {
-              const n = isMyTurn(),
-                o = committed && "over" === committed.phase;
-              if (
-                ((committed = t.state),
-                (version = t.version),
-                (!e && n) || ((work = null), (snapshot = null), (sel = { from: null, ids: [] })),
-                "waiting" !== committed.phase && "waiting" === screen)
-              )
-                ((screen = "game"), notifyTurn("Game on — your opponent joined."));
-              else if (!n && isMyTurn()) {
-                const e = lastMoveText(committed.last);
-                notifyTurn("Your turn" + (e ? " — " + e.toLowerCase() : ""));
-              } else
-                o ||
-                  "over" !== committed.phase ||
-                  notifyTurn(
-                    committed.winner === session.player
-                      ? "You won!"
-                      : (committed.names[committed.winner] || "Opponent") + " won.",
-                  );
-              render();
+            rows = await sbGetMany(codes);
+          } catch (e) {
+            return;
+          }
+          const byCode = {};
+          for (const row of rows) byCode[row.code] = row;
+          let changed = !1;
+          for (const entry of readGames()) {
+            const code = entry.code;
+            // Skip games added or being deleted since the request went out.
+            if (!codes.includes(code) || deleting.has(code)) continue;
+            const row = byCode[code],
+              prev = rooms[code];
+            if (isGone(row)) {
+              (session && session.code === code && closeGame(!1),
+                forgetGame(code),
+                toast(
+                  row && row.state.deletedBy !== entry.player
+                    ? `${oppName(entry, row.state)} deleted game ${code}.`
+                    : `Game ${code} was deleted.`,
+                  3500,
+                ),
+                (changed = !0));
+            } else if (session && session.code === code) applyToOpenGame(row, force);
+            else if (!prev || row.version > prev.version) {
+              (prev && announce(entry, prev.state, row.state),
+                (rooms[code] = { state: row.state, version: row.version }),
+                (changed = !0));
             }
-          } catch (e) {}
+          }
+          changed && ("lobby" === screen ? render() : updateBadge());
+        } finally {
+          pollBusy = !1;
+        }
+      }
+      function applyToOpenGame(row, force) {
+        if (!(row.version > version || force)) return;
+        const wasMyTurn = isMyTurn(),
+          wasOver = committed && "over" === committed.phase;
+        if (
+          (setCommitted(row.state, row.version),
+          (!force && wasMyTurn) ||
+            ((work = null), (snapshot = null), (sel = { from: null, ids: [] })),
+          "waiting" !== committed.phase && "waiting" === screen)
+        )
+          ((screen = "game"), notifyTurn("Game on — your opponent joined."));
+        else if (!wasMyTurn && isMyTurn()) {
+          const e = lastMoveText(committed.last);
+          notifyTurn("Your turn" + (e ? " — " + e.toLowerCase() : ""));
+        } else
+          wasOver ||
+            "over" !== committed.phase ||
+            notifyTurn(
+              committed.winner === session.player
+                ? "You won!"
+                : (committed.names[committed.winner] || "Opponent") + " won.",
+            );
+        render();
+      }
+      // Tell the player about a change in a game that is not on screen.
+      function announce(entry, before, after) {
+        const them = oppName(entry, after),
+          mine = myTurnIn(entry, after);
+        "waiting" === before.phase && "waiting" !== after.phase
+          ? notifyTurn(`${them} joined game ${entry.code}` + (mine ? " — your turn" : "."))
+          : mine && !myTurnIn(entry, before)
+            ? notifyTurn(`Your turn vs ${them}`)
+            : "over" === after.phase &&
+              "over" !== before.phase &&
+              notifyTurn(after.winner === entry.player ? `You won vs ${them}!` : `${them} won.`);
       }
       function requestNotifyPermission() {
         try {
@@ -1365,15 +1789,14 @@
       function startTicking() {
         (stopTicking(),
           (tickTimer = setInterval(() => {
-            "game" === screen &&
-              committed &&
-              "playing" === committed.phase &&
-              (updateTimerDisplay(),
-              isMyTurn() && speakCountdown(Math.ceil(turnRemaining() / 1e3)),
-              isMyTurn() &&
-                turnRemaining() <= 0 &&
-                expiredForVersion !== version &&
-                ((expiredForVersion = version), autoExpire()));
+            if ("game" !== screen || !committed || "playing" !== committed.phase) return;
+            (startClockIfNeeded(), updateTimerDisplay());
+            if (!isMyTurn() || !clockRunning()) return;
+            speakCountdown(Math.ceil(turnRemaining() / 1e3));
+            const turnKey = session.code + ":" + version;
+            turnRemaining() <= 0 &&
+              expiredForTurn !== turnKey &&
+              ((expiredForTurn = turnKey), autoExpire());
           }, 1e3)));
       }
       function stopTicking() {
@@ -1406,21 +1829,17 @@
         document.hidden || pollOnce();
       }),
         (async function () {
-          if (session) {
+          startPolling();
+          const active = localStorage.getItem(ACTIVE_KEY);
+          if (active && findGame(active))
             try {
-              const e = await sbGet(session.code);
-              if (e)
-                return (
-                  (committed = e.state),
-                  (version = e.version),
-                  (screen = "waiting" === e.state.phase ? "waiting" : "game"),
-                  render(),
-                  void startPolling()
-                );
-            } catch (e) {}
-            clearSession();
-          }
-          render();
+              await openGame(active);
+            } catch (e) {
+              // Offline: show the lobby; the game stays in the list.
+              render();
+            }
+          else render();
+          pollOnce();
         })());
     </script>
   </body>
