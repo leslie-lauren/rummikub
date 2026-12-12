@@ -2686,20 +2686,54 @@
             Notification.requestPermission();
         } catch (e) {}
       }
-      // "Your turn" in Japanese (anata no ban desu), spoken just after the chime.
-      const YOUR_TURN_SPOKEN = "あなたの番です";
+      // "Your turn!" in Japanese (anata no ban da yo), spoken just after the chime
+      // the way an anime character would say it: the casual, friendly form of the
+      // phrase, in a woman's voice, pitched up and a touch quick.
+      const YOUR_TURN_SPOKEN = "あなたの番だよ！",
+        VOICE_PITCH = 1.5,
+        VOICE_RATE = 1.1,
+        // Japanese voices that phones and computers ship with, by name: the bright
+        // women's and girls' voices, best first, then the ones to steer clear of
+        // (men's voices and elderly ones).
+        BRIGHT_VOICES = [
+          "aoi",
+          "kyoko",
+          "o-ren",
+          "nanami",
+          "mayu",
+          "shiori",
+          "haruka",
+          "ayumi",
+          "sayaka",
+          "sandy",
+          "shelley",
+          "flo",
+          "google",
+        ],
+        DEEP_VOICES = /otoya|hattori|ichiro|keita|daichi|naoki|eddy|reed|rocko|grand|\bmale\b|男/i;
       let turnVoice = null;
+      // The device's best Japanese voice for the job, or null to let the device
+      // choose one from the language alone.
+      function japaneseVoice() {
+        const all = window.speechSynthesis.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang)),
+          rest = all.filter((v) => !DEEP_VOICES.test(v.name));
+        for (const name of BRIGHT_VOICES) {
+          const hit = rest.find((v) => v.name.toLowerCase().includes(name));
+          if (hit) return hit;
+        }
+        return rest[0] || all[0] || null;
+      }
       function sayYourTurn() {
         try {
           if (!("speechSynthesis" in window)) return;
           const synth = window.speechSynthesis,
-            // Naming a Japanese voice helps devices that would otherwise read the
-            // words with their default one; the language tag covers the rest.
-            voice = synth.getVoices().find((v) => /^ja\b/i.test(v.lang));
+            voice = japaneseVoice();
           (synth.paused && synth.resume(),
             // Kept in a variable so the browser cannot drop it before it is spoken.
             (turnVoice = new SpeechSynthesisUtterance(YOUR_TURN_SPOKEN)),
             (turnVoice.lang = "ja-JP"),
+            (turnVoice.pitch = VOICE_PITCH),
+            (turnVoice.rate = VOICE_RATE),
             voice && (turnVoice.voice = voice),
             synth.speak(turnVoice));
         } catch (e) {}
