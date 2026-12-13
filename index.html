@@ -33,6 +33,7 @@
         --c-o: #e67e22;
         --sat: env(safe-area-inset-top, 0px);
         --sab: env(safe-area-inset-bottom, 0px);
+        --rw: 40px;
       }
       * {
         box-sizing: border-box;
@@ -697,6 +698,19 @@
       .sound-hint svg {
         flex: none;
       }
+      /* The narrowest phones: room for the sound hint beside the turn and the clock. */
+      @media (max-width: 350px) {
+        .turn-bar.mine {
+          gap: 6px;
+          padding-left: 10px;
+          padding-right: 10px;
+          font-size: 16px;
+          letter-spacing: 0.08em;
+        }
+        .sound-hint {
+          padding: 3px 6px;
+        }
+      }
       body.my-turn::after {
         content: "";
         position: fixed;
@@ -878,6 +892,92 @@
         border: 1px solid rgba(201, 162, 75, 0.35);
         flex: none;
       }
+      /* The two halves of the tile size control: smaller and larger. */
+      .zoom-pair {
+        display: flex;
+        flex: none;
+      }
+      .zoom-pair .zoom-btn {
+        width: 30px;
+      }
+      .zoom-pair .zoom-btn:first-child {
+        border-radius: 9px 0 0 9px;
+        border-right: none;
+      }
+      .zoom-pair .zoom-btn:last-child {
+        border-radius: 0 9px 9px 0;
+      }
+      .zoom-pair.set .zoom-btn {
+        background: rgba(201, 162, 75, 0.32);
+      }
+      .zoom-btn:disabled {
+        opacity: 0.35;
+      }
+      /* The finished table before the celebration: the tiles that won the round
+         are lit and the rest step back. */
+      .table-area.finale .tile {
+        opacity: 0.36;
+      }
+      .table-area.finale .tile.win {
+        opacity: 1;
+        z-index: 1;
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+          inset 0 -2px 0 var(--ivory-edge),
+          0 0 0 3px #ffe08a,
+          0 0 18px 5px rgba(255, 224, 138, 0.75);
+        animation: winPulse 1.1s ease-in-out infinite;
+      }
+      @keyframes winPulse {
+        0%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+        50% {
+          transform: translateY(-3px) scale(1.09);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .table-area.finale .tile.win {
+          animation: none;
+        }
+      }
+      .win-banner {
+        display: flex;
+        align-items: center;
+        gap: 4px 9px;
+        flex-wrap: wrap;
+        padding: 9px 14px;
+        font-size: 14px;
+        font-weight: 900;
+        color: #241c08;
+        background: linear-gradient(90deg, #c9a24b, #ffe08a 50%, #c9a24b);
+      }
+      .win-banner b {
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        background: #241c08;
+        color: #ffe08a;
+        border-radius: 6px;
+        padding: 3px 7px;
+      }
+      /* Catches the tap that moves on from the winning play. */
+      .finale-tap {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+      }
+      .stage-tag {
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #241c08;
+        background: var(--brass);
+        border-radius: 6px;
+        padding: 2px 7px;
+      }
       .table-area .tile {
         width: var(--tw);
         height: calc(var(--tw) * 1.4);
@@ -974,30 +1074,36 @@
         border-radius: 8px;
         padding: 4px 12px;
       }
+      /* --rw is the width of a tile in the rack. fitTiles() sets it on the page
+         itself, so that a tile being dragged out of the rack keeps its size. */
       .rack-tiles {
         display: flex;
         flex-wrap: wrap;
-        gap: 5px;
+        gap: calc(var(--rw) * 0.125);
         max-height: 138px;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
       }
-      .rack-tiles.compact {
-        gap: 4px;
+      .rack-tiles .tile,
+      .tile.drag-clone {
+        width: var(--rw);
+        height: calc(var(--rw) * 1.4);
+        padding-top: calc(var(--rw) * 0.17);
+        border-radius: calc(var(--rw) * 0.175);
       }
-      .rack-tiles.compact .tile {
-        width: 30px;
-        height: 42px;
-        padding-top: 5px;
-        border-radius: 5px;
+      .rack-tiles .tile .num,
+      .tile.drag-clone .num {
+        font-size: calc(var(--rw) * 0.55);
       }
-      .rack-tiles.compact .tile .num {
-        font-size: 16px;
+      .rack-tiles .tile.joker .num,
+      .tile.drag-clone.joker .num {
+        font-size: calc(var(--rw) * 0.6);
       }
-      .rack-tiles.compact .tile .dot {
-        width: 5px;
-        height: 5px;
-        bottom: 5px;
+      .rack-tiles .tile .dot,
+      .tile.drag-clone .dot {
+        width: calc(var(--rw) * 0.17);
+        height: calc(var(--rw) * 0.17);
+        bottom: calc(var(--rw) * 0.19);
       }
       .toast {
         position: fixed;
@@ -1838,26 +1944,57 @@
             `<button data-ms="${ms}"${ms === current ? ' class="on"' : ""}>${timerLabel(ms)}</button>`,
         ).join("");
       }
-      // Fit mode (the default) shrinks tiles so the whole table and rack stay on
-      // screen; big mode keeps them full size and scrolls instead.
+      // Tiles size themselves so that the whole table and the whole rack fit on
+      // screen. The - and + buttons then make them a few steps smaller or larger
+      // than that fit; at step 0 the fit is exact.
       const TILE_MAX = 40,
-        TILE_MIN = 24;
-      let bigTiles = !1;
+        TILE_MIN = 24,
+        RACK_MIN = 28,
+        SIZE_STEP = 4,
+        STEP_MIN = -2,
+        STEP_MAX = 4;
+      let tileStep = 0;
       try {
-        bigTiles = "big" === localStorage.getItem("rmk_zoom");
+        tileStep = Math.max(
+          STEP_MIN,
+          Math.min(STEP_MAX, parseInt(localStorage.getItem("rmk_tile_step"), 10) || 0),
+        );
       } catch (e) {}
       function fitTiles() {
         const table = document.getElementById("tableArea"),
           rack = document.getElementById("rackTiles");
         if (!table || !rack) return;
+        const page = document.documentElement,
+          // A roomier screen starts from larger tiles.
+          cap = Math.max(TILE_MAX, Math.min(56, Math.floor(table.clientWidth / 14))),
+          chosen = (px) => Math.max(18, Math.min(64, px + tileStep * SIZE_STEP)) + "px";
         // The rack first: its height decides how much room the table gets.
-        (rack.classList.remove("compact"),
-          bigTiles || rack.scrollHeight <= rack.clientHeight + 1 || rack.classList.add("compact"));
-        let width = TILE_MAX;
+        let width = cap;
+        page.style.setProperty("--rw", width + "px");
+        for (; width > RACK_MIN && rack.scrollHeight > rack.clientHeight + 1; )
+          page.style.setProperty("--rw", --width + "px");
+        (page.style.setProperty("--rw", chosen(width)), (width = cap));
         table.style.setProperty("--tw", width + "px");
-        if (!bigTiles)
-          for (; width > TILE_MIN && table.scrollHeight > table.clientHeight + 1; )
-            table.style.setProperty("--tw", --width + "px");
+        for (; width > TILE_MIN && table.scrollHeight > table.clientHeight + 1; )
+          table.style.setProperty("--tw", --width + "px");
+        table.style.setProperty("--tw", chosen(width));
+      }
+      function stepTiles(by) {
+        const next = Math.max(STEP_MIN, Math.min(STEP_MAX, tileStep + by));
+        if (next === tileStep) return;
+        tileStep = next;
+        try {
+          localStorage.setItem("rmk_tile_step", String(tileStep));
+        } catch (e) {}
+        (toast(
+          0 === tileStep
+            ? "Tiles sized to fit the screen."
+            : tileStep > 0
+              ? `Larger tiles (+${tileStep}). The table may scroll.`
+              : `Smaller tiles (${tileStep}).`,
+          1800,
+        ),
+          render());
       }
       // The table's own height changes without a redraw (the font arriving, the
       // header wrapping, the phone turning), and each time the fit is redone.
@@ -1938,7 +2075,8 @@
         (t.small && o.push("small"),
           sel.ids.includes(e) && o.push("sel"),
           t.placed && o.push("placed"),
-          t.glow && o.push("just-played"));
+          t.glow && o.push("just-played"),
+          t.win && o.push("win"));
         const r = n.j ? "☺" : n.n;
         return `<div class="${o.join(" ")}" data-tile="${e}" data-loc="${t.loc || ""}" data-set="${t.set ?? ""}">\n    <span class="num">${r}</span>${n.j ? "" : '<span class="dot"></span>'}\n  </div>`;
       }
@@ -2049,7 +2187,7 @@
     <button class="btn ghost" id="goJoin">Join with code</button>
     ${alertsHTML()}
     ${games.length ? "" : '<div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>'}
-    <div class="lobby-foot"><button class="alerts-link" id="reloadBtn">Reload</button><span>Voice: HTS Voice &ldquo;Mei&rdquo;, MMDAgent Project Team, CC BY 3.0</span></div>
+    <div class="lobby-foot">${IS_STAGING ? '<span class="stage-tag">Staging</span>' : ""}<button class="alerts-link" id="reloadBtn">Reload</button><span>Voice: HTS Voice &ldquo;Mei&rdquo;, MMDAgent Project Team, CC BY 3.0</span></div>
   </div>`),
           games.length && (document.getElementById("gamesList").scrollTop = scroll),
           app.querySelectorAll(".game-row").forEach((row) => {
@@ -2174,12 +2312,13 @@
           return;
         // Whoever went first this round goes first again.
         const first = (state.turns || 0) % 2 ? 3 - state.turn : state.turn,
-          before = version;
-        await commitState({
-          ...newGameState(state.names, first, state),
-          restart: { by: session.player, at: Date.now() },
-        });
-        session && version > before && ((rackOrder = []), render(), toast("Game restarted."));
+          by = session.player;
+        (await commitMove((n) => ({
+          ...newGameState(n.names, first, n),
+          restart: { by, at: Date.now() },
+        }))) &&
+          session &&
+          ((rackOrder = []), render(), toast("Game restarted."));
       }
       function renderGame() {
         const e = session.player,
@@ -2193,6 +2332,9 @@
           l = i ? i.scrollTop : 0,
           c = a ? a.scrollTop : 0,
           d = n.last && "played" === n.last.kind ? new Set(n.last.tiles) : new Set(),
+          // While the winning play is being shown: its tiles.
+          fin = finale ? winningTiles(n) : null,
+          won = new Set(fin || []),
           u = !work,
           m = new Set(r.rack);
         rackOrder = rackOrder.filter((e) => m.has(e));
@@ -2210,13 +2352,13 @@
                   return (
                     n ? s && a.push("fresh") : a.push("invalid"),
                     i && a.push("targetable"),
-                    `<div class="${a.join(" ")}" data-setidx="${t}">\n          ${r.map((e) => tileHTML(e, { loc: "table", set: t, placed: o && work && work.placed.has(e), glow: u && d.has(e) })).join("")}\n        </div>`
+                    `<div class="${a.join(" ")}" data-setidx="${t}">\n          ${r.map((e) => tileHTML(e, { loc: "table", set: t, placed: o && work && work.placed.has(e), glow: u && d.has(e), win: won.has(e) })).join("")}\n        </div>`
                   );
                 })
                 .join("");
         let f = "";
         if ("over" === n.phase)
-          f = `<div class="waitmsg">${n.winner === e ? "You won! 🏆" : n.winner ? s + " won" : "It's a draw"}</div>`;
+          f = `<div class="waitmsg">${fin ? "Tap anywhere to continue" : n.winner === e ? "You won! 🏆" : n.winner ? s + " won" : "It's a draw"}</div>`;
         else if (o)
           if (sel.ids.length > 0) {
             const e = "table" === sel.from && sel.ids.every((e) => work.placed.has(e));
@@ -2225,7 +2367,7 @@
             const e = work && work.placed.size > 0,
               t = work && JSON.stringify(work.table) !== JSON.stringify(n.table),
               o = e || t;
-            f = `\n      <button class="abtn" id="endBtn" ${e ? "" : "disabled"}>End turn</button>\n      <button class="abtn ghost" id="drawBtn">${n.pool.length > 0 ? "Draw (" + n.pool.length + ")" : "Pass"}</button>\n      ${o ? '<button class="abtn warn" id="resetBtn">Reset</button>' : ""}`;
+            f = `\n      <button class="abtn" id="endBtn" ${e && !saving ? "" : "disabled"}>${saving ? "Saving…" : "End turn"}</button>\n      <button class="abtn ghost" id="drawBtn"${saving ? " disabled" : ""}>${n.pool.length > 0 ? "Draw (" + n.pool.length + ")" : "Pass"}</button>\n      ${o ? `<button class="abtn warn" id="resetBtn"${saving ? " disabled" : ""}>Reset</button>` : ""}`;
           }
         else f = `<div class="waitmsg pulse">${s}'s turn…</div>`;
         const h = lastMoveText(n.last),
@@ -2234,12 +2376,19 @@
             `${s}: ${n.racks[t].length} tiles<br>Pool: ${n.pool.length}${n.melded[e] ? "" : " &middot; meld 30+"}` +
             (null !== clock ? `<br>Game <span id="gameClock">${clockText(clock)}</span>` : "") +
             ((n.rounds || []).length ? `<br>Series ${signed(seriesPoints(n)[e])}` : ""),
-          card = "over" === n.phase ? endCardHTML(n, e) : n.paused ? pauseCardHTML(n, e) : "",
+          card =
+            "over" === n.phase
+              ? fin
+                ? '<div class="finale-tap" id="finaleTap"></div>'
+                : endCardHTML(n, e)
+              : n.paused
+                ? pauseCardHTML(n, e)
+                : "",
           w =
             n.last && "played" === n.last.kind
               ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
               : "";
-        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n        </div>\n        <div class="hdr-acts">${"playing" === n.phase && !n.paused ? '<button class="act-link" id="restartBtn">Restart</button>' : ""}<button class="del-link" id="deleteBtn">Delete</button></div>\n      </div>\n      <div class="hdr-mid">\n        <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${turnBarHTML(n, o, s)}\n    ${alertsStripHTML()}\n    ${h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n        </div>\n        <div class="hdr-acts">${"playing" === n.phase && !n.paused ? '<button class="act-link" id="restartBtn">Restart</button>' : ""}<button class="del-link" id="deleteBtn">Delete</button></div>\n      </div>\n      <div class="hdr-mid">\n        <div class="zoom-pair${tileStep ? " set" : ""}"><button class="zoom-btn" id="zoomOut" aria-label="Smaller tiles"${tileStep <= STEP_MIN ? " disabled" : ""}>&minus;</button><button class="zoom-btn" id="zoomIn" aria-label="Larger tiles"${tileStep >= STEP_MAX ? " disabled" : ""}>+</button></div>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${turnBarHTML(n, o, s)}\n    ${alertsStripHTML()}\n    ${fin ? `<div class="win-banner"><b>Winning play</b><span>${n.winner === e ? "You" : s} went out with ${1 === fin.length ? "this tile" : "these " + fin.length + " tiles"}</span></div>` : h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area${fin ? " finale" : ""}" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
           bindGameEvents());
         const b = document.getElementById("tableArea"),
           y = document.getElementById("rackTiles");
@@ -2353,7 +2502,7 @@
           e("sortRun") && (e("sortRun").onclick = () => sortRack("run")),
           e("sortGrp") && (e("sortGrp").onclick = () => sortRack("grp")),
           e("rematchBtn") && (e("rematchBtn").onclick = actionRematch),
-          e("replayBtn") && (e("replayBtn").onclick = () => playReel(committed)),
+          e("replayBtn") && (e("replayBtn").onclick = () => playEnding(committed)),
           e("pauseBtn") && (e("pauseBtn").onclick = actionPause),
           e("resumeBtn") && (e("resumeBtn").onclick = actionResume),
           e("exitBtn") && (e("exitBtn").onclick = leaveGame),
@@ -2363,19 +2512,9 @@
           e("restartBtn") && (e("restartBtn").onclick = actionRestartGame),
           e("timerBtn") && (e("timerBtn").onclick = openTimerCard),
           bindAlerts(),
-          e("zoomBtn") &&
-            (e("zoomBtn").onclick = () => {
-              bigTiles = !bigTiles;
-              try {
-                localStorage.setItem("rmk_zoom", bigTiles ? "big" : "fit");
-              } catch (e) {}
-              (toast(
-                bigTiles
-                  ? "Big tiles. Scroll to see the whole table."
-                  : "Tiles shrink to keep everything on screen.",
-              ),
-                render());
-            }));
+          e("zoomOut") && (e("zoomOut").onclick = () => stepTiles(-1)),
+          e("zoomIn") && (e("zoomIn").onclick = () => stepTiles(1)),
+          e("finaleTap") && (e("finaleTap").onclick = () => finale && finale.done()));
       }
       function ensureWork() {
         if (work) return;
@@ -2391,7 +2530,7 @@
           }));
       }
       function onTileTap(e, t, n) {
-        if (!isMyTurn()) return;
+        if (!isMyTurn() || saving) return;
         ensureWork();
         const o = session.player;
         if ("rack" === t) {
@@ -2428,7 +2567,7 @@
         work.table = work.table.filter((e) => e.length > 0);
       }
       function onSetTap(e) {
-        if (!isMyTurn() || 0 === sel.ids.length) return;
+        if (!isMyTurn() || saving || 0 === sel.ids.length) return;
         if ((ensureWork(), !canTargetSet(e)))
           return void toast("Open with 30+ before touching existing table sets.");
         const t = work.table[e];
@@ -2437,20 +2576,21 @@
         (cleanupSets(), (sel = { from: null, ids: [] }), render());
       }
       function actionNewSet() {
-        if (!isMyTurn() || 0 === sel.ids.length) return;
+        if (!isMyTurn() || saving || 0 === sel.ids.length) return;
         ensureWork();
         const e = [...sel.ids];
         for (const t of e) ("rack" === sel.from && work.placed.add(t), removeFromWork(t));
         (work.table.push(e), cleanupSets(), (sel = { from: null, ids: [] }), render());
       }
       function actionToRack() {
-        if (isMyTurn() && "table" === sel.from) {
+        if (isMyTurn() && !saving && "table" === sel.from) {
           for (const e of sel.ids)
             work.placed.has(e) && (removeFromWork(e), work.rack.push(e), work.placed.delete(e));
           (cleanupSets(), (sel = { from: null, ids: [] }), render());
         }
       }
       function actionReset() {
+        if (saving) return;
         ((work = null), (snapshot = null), (sel = { from: null, ids: [] }), render());
       }
       function actionCycleJoker() {
@@ -2501,8 +2641,17 @@
         }),
           render());
       }
+      // A test copy of the game says so on its front page.
+      const IS_STAGING = /staging|-git-/i.test(location.hostname);
       let suppressClick = !1,
-        dragActive = !1;
+        dragActive = !1,
+        // Ends the drag in progress. A phone can swallow the lift of a finger (a
+        // call, a notification, a switch of apps), which would otherwise leave
+        // the tile hanging and every tap after it ignored.
+        dropDrag = null;
+      (document.addEventListener("pointerdown", () => dropDrag && dropDrag(), !0),
+        window.addEventListener("blur", () => dropDrag && dropDrag()),
+        document.addEventListener("visibilitychange", () => dropDrag && dropDrag()));
       function attachRackDrag() {
         const e = document.getElementById("rackTiles");
         e &&
@@ -2532,6 +2681,7 @@
               ((l = !0),
               (dragActive = !0),
               (suppressClick = !0),
+              (dropDrag = p),
               (c = t.cloneNode(!0)),
               c.classList.remove("sel", "drag-ghost"),
               c.classList.add("drag-clone"),
@@ -2558,7 +2708,8 @@
             }
           },
           p = () => {
-            (clearTimeout(u),
+            (dropDrag === p && (dropDrag = null),
+              clearTimeout(u),
               l &&
                 ((rackOrder = [...n.querySelectorAll('.tile[data-loc="rack"]')].map(
                   (e) => e.dataset.tile,
@@ -2627,43 +2778,45 @@
         } else state.turn = 1 === player ? 2 : 1;
       }
       async function actionEndTurn() {
-        if (committed.paused) return;
+        if (committed.paused || saving) return;
         const e = validateEndTurn();
         if (e) return void toast(e);
         const t = session.player,
-          n = 1 === t ? 2 : 1,
-          o = JSON.parse(JSON.stringify(committed)),
-          now = Date.now();
-        o.table = work.table.map((e) => {
-          const t = interpretSet(e);
-          return t ? t.order : e;
+          n = 1 === t ? 2 : 1;
+        await commitMove((o) => {
+          // Checked again each time the move is put on top of a fresh copy.
+          if (!work || validateEndTurn()) return !1;
+          const now = Date.now();
+          o.table = work.table.map((e) => {
+            const t = interpretSet(e);
+            return t ? t.order : e;
+          });
+          // For the highlights: the tiles played this turn, grouped by the set each
+          // ended up in, and what the opening meld was worth.
+          const groups = o.table
+            .map((set) => set.filter((id) => work.placed.has(id)))
+            .filter((g) => g.length);
+          let opening = 0;
+          if (!o.melded[t])
+            for (const set of work.table)
+              set.some((id) => work.placed.has(id)) && (opening += interpretSet(set).value);
+          ((o.racks[t] = [...work.rack]),
+            (o.melded[t] = !0),
+            (o.last = { player: t, kind: "played", tiles: [...work.placed] }),
+            (o.turns = (o.turns || 0) + 1),
+            (o.log = o.log || []).push({
+              p: t,
+              n: o.turns,
+              g: groups,
+              ...(opening ? { open: opening } : {}),
+            }),
+            (o.passes = 0),
+            (o.turnStart = now),
+            0 === o.racks[t].length ? endRound(o, t, "out", now) : (o.turn = n));
         });
-        // For the highlights: the tiles played this turn, grouped by the set each
-        // ended up in, and what the opening meld was worth.
-        const groups = o.table
-          .map((set) => set.filter((id) => work.placed.has(id)))
-          .filter((g) => g.length);
-        let opening = 0;
-        if (!committed.melded[t])
-          for (const set of work.table)
-            set.some((id) => work.placed.has(id)) && (opening += interpretSet(set).value);
-        ((o.racks[t] = [...work.rack]),
-          (o.melded[t] = !0),
-          (o.last = { player: t, kind: "played", tiles: [...work.placed] }),
-          (o.turns = (o.turns || 0) + 1),
-          (o.log = o.log || []).push({
-            p: t,
-            n: o.turns,
-            g: groups,
-            ...(opening ? { open: opening } : {}),
-          }),
-          (o.passes = 0),
-          (o.turnStart = now),
-          0 === o.racks[t].length ? endRound(o, t, "out", now) : (o.turn = n),
-          await commitState(o));
       }
       async function actionDraw() {
-        if (committed.paused) return;
+        if (committed.paused || saving) return;
         const e = session.player;
         if (
           work &&
@@ -2671,22 +2824,26 @@
           !confirm("Drawing ends your turn and undoes your moves. Draw?")
         )
           return;
-        const n = JSON.parse(JSON.stringify(committed));
-        (endTurnWithoutPlay(n, e, null, Date.now()), await commitState(n));
+        await commitMove((n) => {
+          endTurnWithoutPlay(n, e, null, Date.now());
+        });
       }
-      let expiredForTurn = null;
+      // The clock ran out. Tried again by the ticking clock until it is saved, so
+      // a lost connection cannot leave the turn sitting at zero.
+      let expiredAt = 0;
       async function autoExpire() {
-        if (!isMyTurn() || committed.paused) return;
+        if (!isMyTurn() || committed.paused || saving) return;
         const e = session.player,
-          n = JSON.parse(JSON.stringify(committed)),
-          drew = n.pool.length > 0;
-        (endTurnWithoutPlay(n, e, "timeout", Date.now()),
-          toast(drew ? "Time! You drew a tile and your turn ended." : "Time! Your turn ended."),
-          await commitState(n));
+          drew = committed.pool.length > 0;
+        (await commitMove((n) => {
+          // A longer timer may have arrived in the meantime.
+          if (turnRemaining() > 0) return !1;
+          endTurnWithoutPlay(n, e, "timeout", Date.now());
+        }, !0)) &&
+          toast(drew ? "Time! You drew a tile and your turn ended." : "Time! Your turn ended.");
       }
       async function actionRematch() {
-        const e = committed;
-        await commitState(newGameState(e.names, 1 === e.winner ? 2 : 1, e));
+        await commitMove((n) => newGameState(n.names, 1 === n.winner ? 2 : 1, n));
       }
       // Saves a change that is not a move (pause, resume) and leaves any unfinished
       // move on the table as it is. change returns false to call it off.
@@ -2725,29 +2882,137 @@
             delete state.paused);
         });
       }
-      async function commitState(e) {
-        const code = session.code;
+      // Identifies one turn of one deal. A change that leaves it alone (the clock
+      // starting, a pause, a new timer) does not disturb a move in progress.
+      function turnKey(state) {
+        return state
+          ? [
+              state.phase,
+              state.turn,
+              state.turns || 0,
+              restartStamp(state),
+              (state.rounds || []).length,
+            ].join(":")
+          : "";
+      }
+      function sameMove(a, b) {
+        return (
+          a.phase === b.phase &&
+          a.turn === b.turn &&
+          (a.turns || 0) === (b.turns || 0) &&
+          a.turnStart === b.turnStart &&
+          JSON.stringify(a.last || null) === JSON.stringify(b.last || null)
+        );
+      }
+      // Saves a change that ends a turn or starts a deal. build is given a copy
+      // of the game as it stands: it changes the copy, or returns a whole new
+      // state, or returns false to call the change off.
+      //
+      // The change ends up either saved or still in the player's hands, never in
+      // between. A slow connection is waited out and a lost request sent again; a
+      // save whose answer never came back is recognised as saved; and when the
+      // other player's change got in first without ending the turn (the clock, a
+      // new timer), the move is made again on top of it.
+      // quiet: say nothing if it cannot be saved (the clock tries again itself).
+      let saving = !1;
+      async function commitMove(build, quiet) {
+        if (saving || !session || !committed) return !1;
+        const code = session.code,
+          me = session.player,
+          key = turnKey(committed),
+          here = () => !!session && session.code === code,
+          rest = (ms) => new Promise((done) => setTimeout(done, ms)),
+          began = Date.now();
+        let saved = !1,
+          off = !1,
+          sent = null;
+        // This device has already been shown the saved move by the regular refresh.
+        const shown = () => !!sent && version === sent.base + 1 && sameMove(committed, sent.next);
+        ((saving = !0), render());
         try {
           await clockPending;
-          // The player may have switched games while a request was in flight.
-          if (!session || session.code !== code) return;
-          const base = version;
-          // A game begun before the game clock existed starts counting now.
-          "playing" === e.phase && !e.startedAt && (e.startedAt = Date.now());
-          const me = session.player;
-          if (!(await sbCommit(code, base, e)))
-            return (toast("Out of sync — refreshing…"), void (await pollOnce(!0)));
-          pushNotify(code, me, base + 1);
-          if (!session || session.code !== code) return;
-          (setCommitted(e, base + 1),
-            (work = null),
-            (snapshot = null),
-            (sel = { from: null, ids: [] }),
-            render(),
-            maybePlayReel());
+          // Keeps trying for a while, then hands the move back with a message
+          // rather than leave the player looking at "Saving".
+          for (let tries = 0; tries < 6 && Date.now() - began < 12e3 && here(); tries++) {
+            if (turnKey(committed) !== key) {
+              saved = shown();
+              break;
+            }
+            if (committed.paused) {
+              off = !0;
+              break;
+            }
+            const base = version,
+              copy = JSON.parse(JSON.stringify(committed)),
+              made = build(copy);
+            if (!1 === made) {
+              off = !0;
+              break;
+            }
+            const next = made && "object" == typeof made ? made : copy;
+            // A game begun before the game clock existed starts counting now.
+            "playing" === next.phase && !next.startedAt && (next.startedAt = Date.now());
+            sent = { base, next };
+            let ok = !1,
+              lost = !1;
+            try {
+              ok = await sbCommit(code, base, next);
+            } catch (e) {
+              lost = !0;
+            }
+            if (!here()) break;
+            if (!ok) {
+              // Refused, or no answer. Either way, look at what the game holds now.
+              let row;
+              try {
+                row = await sbGet(code);
+              } catch (e) {
+                await rest(500 + 500 * tries);
+                continue;
+              }
+              if (!here()) break;
+              if (isGone(row)) {
+                off = !0;
+                await pollOnce(!0);
+                break;
+              }
+              if (row.version === base + 1 && sameMove(row.state, next)) ok = !0;
+              else if (row.version <= base) {
+                // It never arrived. Send it again.
+                lost && (await rest(300));
+                continue;
+              } else if (turnKey(row.state) === key) {
+                // The other change left this turn alone: make the move on top of it.
+                version < row.version && setCommitted(row.state, row.version);
+                continue;
+              } else {
+                ((off = !0), applyToOpenGame(row, !0));
+                quiet || toast("The game moved on before that was saved.");
+                break;
+              }
+            }
+            ((saved = !0),
+              version === base &&
+                (setCommitted(next, base + 1),
+                (work = null),
+                (snapshot = null),
+                (sel = { from: null, ids: [] })));
+            break;
+          }
         } catch (e) {
-          toast("Connection hiccup. Check signal and try again.");
+          // Told to the player below.
+        } finally {
+          saving = !1;
         }
+        saved && sent && pushNotify(code, me, sent.base + 1);
+        if (!here()) return saved;
+        render();
+        saved
+          ? maybePlayReel()
+          : off ||
+            quiet ||
+            toast("Couldn't save that. Check your signal and tap again. Your move is still here.");
+        return saved;
       }
       function genCode() {
         const e = "ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -2826,7 +3091,7 @@
             work,
             turnStart: committed ? committed.turnStart : null,
           }),
-          closeReel(),
+          closeEnding(),
           closeTimerCard(),
           (session = null),
           (committed = null),
@@ -2957,9 +3222,11 @@
           wasPlaying = committed && "playing" === committed.phase,
           wasLimit = turnLimit(committed),
           wasDeal = restartStamp(committed),
+          wasKey = turnKey(committed),
           redealt = wasPlaying && !!restartStamp(row.state) && restartStamp(row.state) !== wasDeal;
         (setCommitted(row.state, row.version),
-          (!force && wasMyTurn && !redealt) ||
+          // A half-made move outlives a change only if the turn is still the same one.
+          (!force && wasMyTurn && !redealt && wasKey === turnKey(row.state)) ||
             ((work = null), (snapshot = null), (sel = { from: null, ids: [] })));
         redealt && ((rackOrder = []), closeTimerCard());
         const pause = committed.paused,
@@ -3234,6 +3501,51 @@
         });
         return scenes;
       }
+      // ---- Before the reel: the finished table, with the play that won it lit up.
+      let finale = null;
+      // The tiles of the play that emptied the winner's rack, or null if the round
+      // did not end that way.
+      function winningTiles(state) {
+        const last = state && state.last;
+        return state &&
+          "over" === state.phase &&
+          state.winner &&
+          "stalemate" !== state.ended &&
+          last &&
+          "played" === last.kind &&
+          last.player === state.winner &&
+          last.tiles &&
+          last.tiles.length
+          ? last.tiles
+          : null;
+      }
+      // Shows the winning play where it was made, then the reel. A tap moves on.
+      // True if anything was shown.
+      function playEnding(state) {
+        closeEnding();
+        const tiles = winningTiles(state);
+        if (!tiles || !session) return playReel(state);
+        const me = {
+          done: () => {
+            if (finale !== me) return;
+            (clearTimeout(me.timer), (finale = null), render());
+            session && committed && "over" === committed.phase && playReel(committed);
+          },
+        };
+        ((finale = me),
+          // The winner has just made the play; the other player needs time to find it.
+          (me.timer = setTimeout(me.done, state.winner === session.player ? 3200 : 5500)),
+          render());
+        const tile = document.querySelector("#tableArea .tile.win");
+        try {
+          tile && tile.scrollIntoView({ block: "center" });
+        } catch (e) {}
+        tiles.slice(0, 8).forEach((id, k) => tone(660 + 40 * k, 0.15 + 0.1 * k, 0.09, 0.07));
+        return !0;
+      }
+      function closeEnding() {
+        (finale && (clearTimeout(finale.timer), (finale = null)), closeReel());
+      }
       let reel = null;
       // Plays the reel for a finished round. Tapping moves to the next scene. False
       // if the device asks for reduced motion, in which case nothing is shown.
@@ -3289,10 +3601,10 @@
       // is seen there. True if the reel started.
       function maybePlayReel() {
         if (!session || "game" !== screen || !committed || "over" !== committed.phase)
-          return (closeReel(), !1);
+          return (closeEnding(), !1);
         const key = committed.endedAt || committed.turnStart || 1;
         return (
-          session.reel !== key && ((session.reel = key), updateGame(session), playReel(committed))
+          session.reel !== key && ((session.reel = key), updateGame(session), playEnding(committed))
         );
       }
       // "on", "off" (not asked yet), "blocked", "ios" (needs the Home Screen app) or "none".
@@ -3699,16 +4011,17 @@
         (stopTicking(),
           (tickTimer = setInterval(() => {
             if ("game" !== screen || !committed || "playing" !== committed.phase) return;
+            nudgeSound();
             if (committed.paused) return void updateTimerDisplay();
             (startClockIfNeeded(), updateTimerDisplay());
             if (!clockRunning()) return;
             // Both players hear the last ten seconds of every turn.
             document.hidden || speakCountdown(Math.ceil(turnRemaining() / 1e3), isMyTurn());
             if (!isMyTurn()) return;
-            const turnKey = session.code + ":" + version;
             turnRemaining() <= 0 &&
-              expiredForTurn !== turnKey &&
-              ((expiredForTurn = turnKey), autoExpire());
+              !saving &&
+              Date.now() - expiredAt > 4e3 &&
+              ((expiredAt = Date.now()), autoExpire());
           }, 1e3)));
       }
       function stopTicking() {
@@ -3735,7 +4048,9 @@
         if (e > 10 || e < 1) e > 10 && (lastSpoken = -1);
         else if (e !== lastSpoken) {
           lastSpoken = e;
-          playVoice(String(e)) || deviceSayNumber(e);
+          // The recorded voice; failing that the phone's own, with a tick under it
+          // so the second is heard even where no voice works.
+          playVoice(String(e)) || (deviceSayNumber(e), tone(e <= 3 ? 1175 : 880, 0, 0.12, 0.22));
           try {
             mine && navigator.vibrate && navigator.vibrate(80);
           } catch (e) {}
@@ -3849,6 +4164,14 @@
         try {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (!Ctx) return;
+          // On an iPhone this keeps the game audible with the ring switch on silent.
+          try {
+            navigator.audioSession &&
+              "playback" !== navigator.audioSession.type &&
+              (navigator.audioSession.type = "playback");
+          } catch (e) {}
+          // A phone can close its sound for good (a call, a long sleep): start afresh.
+          audioCtx && "closed" === audioCtx.state && ((audioCtx = null), (voiceBuf = null));
           audioCtx || ((audioCtx = new Ctx()), (audioCtx.onstatechange = soundChanged));
           const waking = "running" !== audioCtx.state && audioCtx.resume();
           waking && waking.then && waking.then(soundChanged, () => {});
@@ -3870,6 +4193,13 @@
           waking && waking.then && waking.then(soundChanged, () => {});
           soundChanged();
         } catch (e) {}
+      }
+      // While a game is open: every few seconds, ask for sound back if the phone
+      // took it away. Phones often allow that without a tap once it has been on.
+      let nudgedAt = 0;
+      function nudgeSound() {
+        if (!audioCtx || soundOn() || document.hidden || Date.now() - nudgedAt < 3e3) return;
+        ((nudgedAt = Date.now()), wakeSound());
       }
       // Phones only let a page speak once the player has tapped it, and iPhones only
       // if the first speech starts inside a tap. The countdown speaks from a timer,
