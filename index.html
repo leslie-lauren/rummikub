@@ -787,6 +787,35 @@
         border-radius: 8px;
         padding: 7px 12px;
       }
+      .acct-line {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+        margin: -8px 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ivory);
+        text-align: center;
+      }
+      .acct-line span {
+        opacity: 0.7;
+      }
+      .acct-line b {
+        font-weight: 900;
+      }
+      .field.locked {
+        opacity: 0.6;
+      }
+      .timer-pick .field {
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      .btn.danger {
+        color: #fff;
+        background: #a33327;
+      }
       .lobby-foot {
         display: flex;
         flex-direction: column;
@@ -1575,8 +1604,51 @@
         syncChain = Promise.resolve(),
         syncTimer = null;
 
+      // ---- Accounts: a user name and a password, so the same games show up on
+      // every device a player signs in on. A small server function (AUTH_URL)
+      // keeps them. An account does not lock a game: as before, a game can be
+      // opened by whoever holds its code.
+      const AUTH_URL = SB_URL + "/functions/v1/rummikub-auth",
+        ACCOUNT_KEY = "rmk_account",
+        GONE_KEY = "rmk_account_gone";
+      let accountBusy = null, // the exchange with the server that is under way
+        accountTimer = null,
+        acctMode = "signin", // which form the sign-in and account screens show
+        renameBusy = !1,
+        renameAt = 0;
+      // { token, username } while signed in on this device.
+      function account() {
+        try {
+          const a = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+          return a && a.token && a.username ? a : null;
+        } catch (e) {
+          return null;
+        }
+      }
+      function setAccount(a) {
+        a
+          ? localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a))
+          : localStorage.removeItem(ACCOUNT_KEY);
+      }
+      // Games dropped on this device that the account has yet to hear about.
+      function goneCodes() {
+        try {
+          const list = JSON.parse(localStorage.getItem(GONE_KEY) || "[]");
+          return Array.isArray(list) ? list.filter((c) => /^[A-Z]{4}$/.test(c)) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function setGone(list) {
+        list.length
+          ? localStorage.setItem(GONE_KEY, JSON.stringify(list.slice(-60)))
+          : localStorage.removeItem(GONE_KEY);
+      }
+
       // Every game this device has joined, newest first: [{ code, player, name, seenTurn }].
       // Read from storage each time so several tabs stay in step.
+      // Two more marks belong to the account code: acct, the game is in the
+      // signed-in account; skip, the player chose to keep it out of the account.
       const GAMES_KEY = "rmk_games",
         ACTIVE_KEY = "rmk_active";
       function readGames() {
@@ -1587,7 +1659,7 @@
         return [];
       }
       function writeGames(list) {
-        (localStorage.setItem(GAMES_KEY, JSON.stringify(list)), pushSyncSoon());
+        (localStorage.setItem(GAMES_KEY, JSON.stringify(list)), pushSyncSoon(), accountSyncSoon());
       }
       function findGame(code) {
         return readGames().find((g) => g.code === code) || null;
@@ -1595,11 +1667,17 @@
       function addGame(entry) {
         writeGames([entry, ...readGames().filter((g) => g.code !== entry.code)]);
       }
+      // The account marks stay as stored: the copy handed in can be an old one.
       function updateGame(entry) {
-        writeGames(readGames().map((g) => (g.code === entry.code ? entry : g)));
+        writeGames(
+          readGames().map((g) =>
+            g.code === entry.code ? { ...entry, acct: g.acct, skip: g.skip } : g,
+          ),
+        );
       }
       function forgetGame(code) {
-        (writeGames(readGames().filter((g) => g.code !== code)),
+        (account() && setGone([...goneCodes().filter((c) => c !== code), code]),
+          writeGames(readGames().filter((g) => g.code !== code)),
           delete rooms[code],
           delete uiStash[code]);
       }
@@ -1886,7 +1964,11 @@
                   ? renderGame()
                   : "alerts" === screen
                     ? renderAlertsHelp()
-                    : void 0;
+                    : "signin" === screen
+                      ? renderSignIn()
+                      : "account" === screen
+                        ? renderAccount()
+                        : void 0;
       }
       // One line of the lobby's game list. rank orders the list: games waiting on
       // this player first.
@@ -1953,6 +2035,7 @@
         ((app.innerHTML = `<div class="lobby">
     <div class="lobby-tiles">${e}</div>
     <div class="wordmark">Rummikub</div>
+    ${accountLineHTML()}
     ${
       games.length
         ? `<div class="games">
@@ -1982,11 +2065,17 @@
             ((screen = "join"), render());
           }),
           (document.getElementById("reloadBtn").onclick = () => location.reload()),
+          (document.getElementById("acctBtn").onclick = () => {
+            ((screen = account() ? "account" : "signin"),
+              (acctMode = account() ? "main" : "signin"),
+              render());
+          }),
           bindAlerts());
       }
       function renderNameForm(e) {
-        const lastGame = readGames()[0];
-        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off" value="${lastGame && lastGame.name ? esc(lastGame.name) : ""}">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    ${"create" === e ? `<div class="timer-pick"><span>Turn timer</span><div class="seg" id="timerPick">${timerButtons(preferredTimer())}</div></div>` : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
+        const lastGame = readGames()[0],
+          acct = account();
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field${acct ? " locked" : ""}" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off" value="${acct ? esc(acct.username) : lastGame && lastGame.name ? esc(lastGame.name) : ""}"${acct ? " readonly" : ""}>\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    ${"create" === e ? `<div class="timer-pick"><span>Turn timer</span><div class="seg" id="timerPick">${timerButtons(preferredTimer())}</div></div>` : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
           app.querySelectorAll("#timerPick button").forEach((b) => {
             b.onclick = () => {
               (app
@@ -2749,7 +2838,7 @@
           setActive(null));
       }
       function goLobby() {
-        (closeGame(!0), render());
+        (closeGame(!0), render(), accountSync());
       }
       // Drops the game from this device only; the room stays for the other player.
       function leaveGame() {
@@ -2847,7 +2936,7 @@
               }
             }
           }
-          changed && ("lobby" === screen ? render() : updateBadge());
+          (changed && ("lobby" === screen ? render() : updateBadge()), reconcileNames());
         } finally {
           pollBusy = !1;
         }
@@ -3805,6 +3894,340 @@
         window.addEventListener("resize", () => {
           "game" === screen && fitTiles();
         }));
+      // One request to the accounts function. Always answers: data.message is
+      // something that can be shown to the player.
+      async function authCall(body) {
+        try {
+          const res = await net(AUTH_URL, { method: "POST", body: JSON.stringify(body) });
+          let data = null;
+          try {
+            data = res.json();
+          } catch (e) {}
+          return { ok: res.ok, status: res.status, data: data || {} };
+        } catch (e) {
+          return {
+            ok: !1,
+            status: 0,
+            data: { message: "Can't reach the game. Check your connection and try again." },
+          };
+        }
+      }
+      // Whether this device has anything the account has not heard yet.
+      function accountOwes() {
+        return goneCodes().length > 0 || readGames().some((g) => !g.acct && !g.skip);
+      }
+      function accountSyncSoon() {
+        account() &&
+          accountOwes() &&
+          (clearTimeout(accountTimer), (accountTimer = setTimeout(accountSync, 700)));
+      }
+      // Tells the account which games this device has gained and dropped, and
+      // takes its list back: the games gained and dropped on the other devices.
+      function accountSync() {
+        const acct = account();
+        if (!acct) return Promise.resolve();
+        if (accountBusy) return accountBusy;
+        const gone = goneCodes(),
+          add = readGames()
+            .filter((g) => !g.acct && !g.skip)
+            .map((g) => ({ code: g.code, player: g.player, name: g.name || acct.username }));
+        return (accountBusy = authCall({ action: "games", token: acct.token, add, remove: gone })
+          .then((res) => {
+            const now = account();
+            if (!now || now.token !== acct.token) return;
+            if (401 === res.status && "signed_out" === res.data.error)
+              return accountEnded("You have been signed out. Sign in again to see your games.");
+            if (!res.ok || !Array.isArray(res.data.games)) return;
+            (setGone(goneCodes().filter((c) => !gone.includes(c))),
+              res.data.user &&
+                res.data.user.username &&
+                res.data.user.username !== now.username &&
+                (setAccount({ ...now, username: res.data.user.username }),
+                ("lobby" !== screen && "account" !== screen) || render()),
+              applyAccountGames(res.data.games));
+          })
+          .finally(() => {
+            accountBusy = null;
+          }));
+      }
+      // Brings this device's games in line with the account's list.
+      function applyAccountGames(list) {
+        const theirs = new Map(list.map((g) => [g.code, g])),
+          gone = goneCodes(),
+          mine = readGames(),
+          next = [],
+          dropped = [];
+        let changed = !1;
+        for (const g of mine) {
+          const saved = theirs.get(g.code);
+          if (saved) {
+            // The name follows the account when it was changed on another device.
+            const name = saved.name && saved.player === g.player ? saved.name : g.name,
+              { skip, ...rest } = g;
+            ((g.acct && !skip && g.name === name) || (changed = !0),
+              next.push({ ...rest, name, acct: !0 }));
+          } else g.acct ? ((changed = !0), dropped.push(g.code)) : next.push(g); // dropped elsewhere
+        }
+        for (const g of list)
+          mine.some((m) => m.code === g.code) ||
+            gone.includes(g.code) ||
+            ((changed = !0), next.push({ code: g.code, player: g.player, name: g.name, acct: !0 }));
+        if (!changed) return;
+        for (const code of dropped)
+          (session && session.code === code && closeGame(!1),
+            delete rooms[code],
+            delete uiStash[code]);
+        writeGames(next);
+        if (session) {
+          const entry = next.find((g) => g.code === session.code);
+          entry && (session.name = entry.name);
+        }
+        ("lobby" === screen && render(), pollOnce());
+      }
+      // The account is no longer signed in on this device (signed out elsewhere,
+      // or deleted). Its games stay here, as they were before there was an account.
+      function accountEnded(message) {
+        (setAccount(null),
+          setGone([]),
+          writeGames(readGames().map(({ acct, skip, ...g }) => g)),
+          ("signin" !== screen && "account" !== screen) || (screen = "lobby"),
+          "lobby" === screen && render(),
+          message && toast(message, 4500));
+      }
+      // A player's name in each of their games is their user name. Sets it in
+      // every game of the account where it is something else.
+      async function renameInGames(name) {
+        ((renameBusy = !0), (renameAt = Date.now()));
+        let failed = 0;
+        try {
+          for (const g of readGames()) {
+            if (!g.acct) continue;
+            let done = !1;
+            for (let attempt = 0; attempt < 3 && !done; attempt++)
+              try {
+                const room = await sbGet(g.code);
+                if (isGone(room)) {
+                  done = !0;
+                  break;
+                }
+                const names = { ...(room.state.names || {}) };
+                names[g.player] === name
+                  ? (done = !0)
+                  : ((names[g.player] = name),
+                    (done = await sbCommit(g.code, room.version, { ...room.state, names })));
+              } catch (e) {
+                break;
+              }
+            done || failed++;
+            const entry = findGame(g.code);
+            (entry && entry.name !== name && updateGame({ ...entry, name }),
+              session && session.code === g.code && (session.name = name));
+          }
+        } finally {
+          renameBusy = !1;
+        }
+        return (pollOnce(), failed);
+      }
+      // Called after each refresh: a game where this player still goes by another
+      // name (changed on another device, or joined before signing in) is put right.
+      function reconcileNames() {
+        const acct = account();
+        if (!acct || renameBusy || Date.now() - renameAt < 2e4) return;
+        readGames().some((g) => {
+          const room = rooms[g.code],
+            names = room && room.state && "deleted" !== room.state.phase && room.state.names;
+          return g.acct && names && names[g.player] && names[g.player] !== acct.username;
+        }) && renameInGames(acct.username);
+      }
+      // The line on the games list that leads to signing in or to the account.
+      function accountLineHTML() {
+        const acct = account();
+        return acct
+          ? `<div class="acct-line"><span>Signed in as <b>${esc(acct.username)}</b></span><button class="alerts-link" id="acctBtn">Account</button></div>`
+          : '<div class="acct-line"><button class="alerts-link" id="acctBtn">Sign in</button><span>to see your games on any device</span></div>';
+      }
+      function renderSignIn() {
+        const create = "signup" === acctMode,
+          lastGame = readGames()[0],
+          el = (id) => document.getElementById(id);
+        app.innerHTML = `<div class="lobby">
+    <div class="wordmark">${create ? "New account" : "Sign in"}</div>
+    <div class="note">${create ? "Pick a user name and a password. Your games then follow you to any phone or computer you sign in on." : "Your games follow you to any phone or computer you sign in on."}</div>
+    <input class="field" id="userIn" placeholder="User name" maxlength="14" autocomplete="username" autocapitalize="none" spellcheck="false" value="${create && lastGame && lastGame.name ? esc(lastGame.name) : ""}">
+    <input class="field" id="passIn" type="password" placeholder="${create ? "Password (6+ characters)" : "Password"}" maxlength="200" autocomplete="${create ? "new-password" : "current-password"}">
+    <button class="btn" id="goBtn">${create ? "Create account" : "Sign in"}</button>
+    <button class="btn ghost" id="modeBtn">${create ? "I have an account" : "Create an account"}</button>
+    <button class="btn ghost" id="backBtn">Back</button>
+    ${create ? '<div class="note">An account has no email, so a forgotten password cannot be reset. Keep it somewhere safe.</div>' : ""}
+  </div>`;
+        const go = async () => {
+          const username = el("userIn").value.replace(/\s+/g, " ").trim(),
+            password = el("passIn").value;
+          if (username.length < 2) return toast("Enter your user name.");
+          if (password.length < (create ? 6 : 1))
+            return toast(
+              create ? "Pick a password of at least 6 characters." : "Enter your password.",
+            );
+          el("goBtn").disabled = !0;
+          const res = await authCall({
+            action: create ? "signup" : "login",
+            username,
+            password,
+          });
+          if ("signin" !== screen || !el("goBtn")) return;
+          if (!res.ok || !res.data.token || !res.data.user)
+            return (
+              (el("goBtn").disabled = !1),
+              toast(res.data.message || "Something went wrong. Try again.", 4500)
+            );
+          signedIn(res.data, create);
+        };
+        ((el("goBtn").onclick = go),
+          (el("passIn").onkeydown = (e) => {
+            "Enter" === e.key && go();
+          }),
+          (el("modeBtn").onclick = () => {
+            ((acctMode = create ? "signin" : "signup"), render());
+          }),
+          (el("backBtn").onclick = () => {
+            ((screen = "lobby"), render());
+          }));
+      }
+      // data is the server's answer to signing in or creating the account.
+      function signedIn(data, created) {
+        const name = data.user.username,
+          here = readGames().length;
+        // Games already on this device join the account, unless they are someone else's.
+        const adopt =
+          !here ||
+          confirm(
+            `This device already has ${plural(here, "game")}. Add ${1 === here ? "it" : "them"} to ${name}'s account?\n\nChoose Cancel if ${1 === here ? "it belongs" : "they belong"} to someone else.`,
+          );
+        (setAccount({ token: data.token, username: name }),
+          setGone([]),
+          writeGames(readGames().map(({ acct, skip, ...g }) => (adopt ? g : { ...g, skip: !0 }))),
+          applyAccountGames(data.games || []),
+          (screen = "lobby"),
+          render(),
+          toast(
+            created ? `Welcome, ${name}. Your account is ready.` : `Signed in as ${name}.`,
+            3500,
+          ),
+          accountSync(),
+          pollOnce());
+      }
+      function renderAccount() {
+        const acct = account(),
+          el = (id) => document.getElementById(id),
+          back = () => {
+            ("main" === acctMode ? (screen = "lobby") : (acctMode = "main"), render());
+          },
+          failed = (res) =>
+            401 === res.status && "signed_out" === res.data.error
+              ? accountEnded("You have been signed out. Sign in again.")
+              : toast(res.data.message || "Something went wrong. Try again.", 4500);
+        if (!acct) return ((screen = "lobby"), render());
+        if ("password" === acctMode) {
+          app.innerHTML = `<div class="lobby">
+    <div class="wordmark">Password</div>
+    <input class="field" id="oldPass" type="password" placeholder="Current password" maxlength="200" autocomplete="current-password">
+    <input class="field" id="newPass" type="password" placeholder="New password (6+ characters)" maxlength="200" autocomplete="new-password">
+    <button class="btn" id="goBtn">Change password</button>
+    <button class="btn ghost" id="backBtn">Back</button>
+    <div class="note">Changing it signs out your other devices.</div>
+  </div>`;
+          el("goBtn").onclick = async () => {
+            const old = el("oldPass").value,
+              password = el("newPass").value;
+            if (!old) return toast("Enter your current password.");
+            if (password.length < 6) return toast("Pick a password of at least 6 characters.");
+            el("goBtn").disabled = !0;
+            const res = await authCall({ action: "password", token: acct.token, old, password });
+            if ("account" !== screen || !el("goBtn")) return;
+            if (!res.ok) return ((el("goBtn").disabled = !1), failed(res));
+            ((acctMode = "main"), render(), toast("Password changed.", 3500));
+          };
+        } else if ("delete" === acctMode) {
+          app.innerHTML = `<div class="lobby">
+    <div class="wordmark">Delete account</div>
+    <div class="note">This removes the account ${esc(acct.username)} for good. Your games stay on this device and stay open to the other players.</div>
+    <input class="field" id="oldPass" type="password" placeholder="Password" maxlength="200" autocomplete="current-password">
+    <button class="btn danger" id="goBtn">Delete account</button>
+    <button class="btn ghost" id="backBtn">Back</button>
+  </div>`;
+          el("goBtn").onclick = async () => {
+            const password = el("oldPass").value;
+            if (!password) return toast("Enter your password.");
+            el("goBtn").disabled = !0;
+            const res = await authCall({ action: "delete", token: acct.token, password });
+            if ("account" !== screen || !el("goBtn")) return;
+            if (!res.ok) return ((el("goBtn").disabled = !1), failed(res));
+            accountEnded("Account deleted. Your games are still on this device.");
+          };
+        } else {
+          app.innerHTML = `<div class="lobby">
+    <div class="wordmark">Account</div>
+    <div class="timer-pick"><span>User name</span>
+    <input class="field" id="userIn" maxlength="14" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(acct.username)}"></div>
+    <button class="btn" id="goBtn">Save name</button>
+    <button class="btn ghost" id="passBtn">Change password</button>
+    <button class="btn ghost" id="signOutBtn">Sign out</button>
+    <button class="btn ghost" id="backBtn">Back</button>
+    <button class="alerts-link" id="deleteAcctBtn">Delete account</button>
+  </div>`;
+          ((el("goBtn").onclick = async () => {
+            const username = el("userIn").value.replace(/\s+/g, " ").trim();
+            if (username === acct.username) return toast("That is already your name.");
+            if (username.length < 2)
+              return toast("Pick a user name of 2 to 14 letters or numbers.");
+            el("goBtn").disabled = !0;
+            const res = await authCall({ action: "rename", token: acct.token, username });
+            if (!res.ok || !res.data.user)
+              return (el("goBtn") && (el("goBtn").disabled = !1), failed(res));
+            const name = res.data.user.username,
+              now = account();
+            if (!now || now.token !== acct.token) return;
+            (setAccount({ ...now, username: name }),
+              "account" === screen && render(),
+              toast(`You are now ${name}. Updating your games…`, 6e3));
+            const missed = await renameInGames(name);
+            toast(
+              missed
+                ? `You are now ${name}. ${plural(missed, "game")} will catch up shortly.`
+                : `You are now ${name} in all your games.`,
+              3500,
+            );
+          }),
+            (el("passBtn").onclick = () => {
+              ((acctMode = "password"), render());
+            }),
+            (el("deleteAcctBtn").onclick = () => {
+              ((acctMode = "delete"), render());
+            }),
+            (el("signOutBtn").onclick = async () => {
+              if (
+                !confirm(
+                  "Sign out? Your games stay in your account and come back when you sign in again.",
+                )
+              )
+                return;
+              // Hand over anything the account has not heard yet, then let go.
+              (await accountSync(), authCall({ action: "logout", token: acct.token }));
+              session && closeGame(!1);
+              for (const g of readGames()) g.acct && (delete rooms[g.code], delete uiStash[g.code]);
+              const keep = readGames()
+                .filter((g) => !g.acct)
+                .map(({ skip, ...g }) => g);
+              (setAccount(null),
+                setGone([]),
+                writeGames(keep),
+                (screen = "lobby"),
+                render(),
+                toast("Signed out.", 3e3));
+            }));
+        }
+        el("backBtn").onclick = back;
+      }
       function startPolling() {
         (stopPolling(),
           (pollTimer = setInterval(() => {
@@ -3845,7 +4268,8 @@
           clearAway(),
           wakeSound(),
           setTimeout(pollOnce, 60),
-          pushSync());
+          pushSync(),
+          accountSync());
         "game" === screen && committed && (fitTiles(), updateTimerDisplay());
       }
       (document.addEventListener("visibilitychange", wake),
@@ -3869,7 +4293,11 @@
               (render(), toast("Can't reach the game yet. Check your connection.", 4000));
             }
           } else render();
-          pollOnce();
+          (pollOnce(), accountSync());
+          // On the games list, look for games gained or dropped on other devices.
+          setInterval(() => {
+            "lobby" === screen && !document.hidden && accountSync();
+          }, 3e4);
         })());
     </script>
   </body>
