@@ -256,10 +256,15 @@ export function messageFor(
         : { title: "The round ended in a draw", body: `Against ${them}.` };
   if ("playing" !== state.phase || state.paused) return null;
   const mine = state.turn === player;
-  // A game nobody has moved in yet: the opponent just joined, or asked for another round.
+  // A game nobody has moved in yet: the opponent just joined, dealt the round
+  // again, or asked for another round.
   if (!state.last && !(state.turns > 0)) {
     const news =
-      state.rounds && state.rounds.length ? `${them} started a new round` : `${them} joined your game`;
+      state.restart && state.restart.by === other
+        ? `${them} restarted the game`
+        : state.rounds && state.rounds.length
+          ? `${them} started a new round`
+          : `${them} joined your game`;
     return mine ? { title: "Your turn", body: news + "." } : { title: news, body: "" };
   }
   if (!mine) return null;

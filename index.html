@@ -57,11 +57,15 @@
         touch-action: manipulation;
         user-select: none;
         -webkit-user-select: none;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
       }
       #app {
         display: flex;
         flex-direction: column;
-        height: 100dvh;
+        flex: 1;
+        min-height: 0;
       }
       .lobby {
         flex: 1;
@@ -352,6 +356,70 @@
         color: #e8a598;
         letter-spacing: 0;
       }
+      .hdr-acts {
+        display: flex;
+        gap: 16px;
+        margin-top: 7px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .act-link {
+        font: inherit;
+        color: var(--ivory);
+        opacity: 0.8;
+        background: none;
+        border: none;
+        padding: 8px 6px;
+        margin: -8px -6px;
+        cursor: pointer;
+      }
+      .timer-pick {
+        width: 100%;
+        max-width: 320px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--brass);
+        text-align: left;
+      }
+      .seg {
+        display: flex;
+        gap: 6px;
+      }
+      .seg button {
+        flex: 1;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0;
+        text-transform: none;
+        white-space: nowrap;
+        color: var(--ivory);
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        border-radius: 10px;
+        padding: 11px 2px;
+        cursor: pointer;
+      }
+      .seg button.on {
+        color: #1a1408;
+        background: var(--brass);
+        border-color: var(--brass);
+      }
+      .seg.tall {
+        width: 100%;
+        max-width: 320px;
+        flex-direction: column;
+      }
+      .seg.tall button {
+        font-size: 16px;
+        padding: 14px;
+      }
       .badge {
         min-width: 15px;
         height: 15px;
@@ -364,14 +432,6 @@
         line-height: 15px;
         letter-spacing: 0;
         text-align: center;
-      }
-      .hdr-turn {
-        font-size: 15px;
-        font-weight: 900;
-      }
-      .hdr-turn.theirs {
-        opacity: 0.75;
-        font-weight: 700;
       }
       .hdr-right {
         text-align: right;
@@ -546,6 +606,200 @@
       }
       .timer-warn {
         color: #ff8a75 !important;
+      }
+      .turn-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 14px;
+        font-size: 14px;
+        font-weight: 900;
+        color: rgba(246, 239, 224, 0.62);
+        background: rgba(0, 0, 0, 0.3);
+        border-bottom: 1px solid rgba(201, 162, 75, 0.2);
+      }
+      .turn-bar .hdr-turn {
+        flex: none;
+        white-space: nowrap;
+      }
+      .turn-time {
+        margin: -6px -8px -6px auto;
+        padding: 6px 8px;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: inherit;
+        font-size: 16px;
+        font-variant-numeric: tabular-nums;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      .turn-time svg {
+        opacity: 0.6;
+      }
+      .turn-bar.mine {
+        padding: 8px 14px;
+        font-size: 19px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #1a1408;
+        background: linear-gradient(180deg, #ecc96f 0, var(--brass) 100%);
+        border-bottom: 0;
+        animation: turnGlow 1.8s ease-in-out infinite;
+      }
+      .turn-bar.mine.paused {
+        animation: none;
+      }
+      .turn-bar.mine .turn-time {
+        font-size: 21px;
+        letter-spacing: 0;
+      }
+      .turn-bar.mine .timer-warn {
+        color: #fff !important;
+        background: #b3261e;
+        border-radius: 8px;
+        padding: 0 8px;
+      }
+      .turn-bar.mine .turn-time svg {
+        opacity: 0.75;
+      }
+      @keyframes turnGlow {
+        0%,
+        100% {
+          filter: brightness(1);
+        }
+        50% {
+          filter: brightness(1.12);
+        }
+      }
+      .sound-hint {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        overflow: hidden;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0;
+        text-transform: none;
+        white-space: nowrap;
+        color: inherit;
+        background: none;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        padding: 3px 8px;
+        opacity: 0.85;
+      }
+      .sound-hint svg {
+        flex: none;
+      }
+      body.my-turn::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        pointer-events: none;
+        box-shadow:
+          inset 0 0 0 3px rgba(236, 201, 111, 0.95),
+          inset 0 0 26px rgba(236, 201, 111, 0.45);
+        animation: frameGlow 1.8s ease-in-out infinite;
+      }
+      @keyframes frameGlow {
+        0%,
+        100% {
+          opacity: 0.5;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      /* The moment a turn arrives: a card in the middle of the screen. */
+      .turn-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 58;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .turn-splash span {
+        font-size: 40px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        text-align: center;
+        color: #1a1408;
+        background: linear-gradient(180deg, #ecc96f 0, var(--brass) 100%);
+        border: 3px solid var(--ivory);
+        border-radius: 18px;
+        padding: 18px 26px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+        animation: turnSplash 1.6s ease-out forwards;
+      }
+      @keyframes turnSplash {
+        0% {
+          transform: scale(0.6);
+          opacity: 0;
+        }
+        14% {
+          transform: scale(1.08);
+          opacity: 1;
+        }
+        28% {
+          transform: scale(1);
+        }
+        75% {
+          opacity: 1;
+        }
+        100% {
+          transform: scale(1.03);
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .turn-bar.mine,
+        body.my-turn::after {
+          animation: none;
+        }
+      }
+      /* A strip above everything, in the page's own flow so it covers no button. */
+      .net-bar {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: calc(6px + var(--sat)) 10px 6px;
+        font-size: 13px;
+        font-weight: 800;
+        color: #fff;
+        background: #8f2a1e;
+      }
+      .net-bar button {
+        font: inherit;
+        color: #8f2a1e;
+        background: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 7px 12px;
+      }
+      .lobby-foot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        margin-top: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        opacity: 0.55;
+        text-align: center;
+      }
+      .lobby-foot .alerts-link {
+        font-size: 12px;
       }
       .last-banner {
         display: flex;
@@ -1117,6 +1371,10 @@
     </style>
   </head>
   <body>
+    <div class="net-bar hidden" id="netBar">
+      <span>Can't reach the game. Retrying…</span>
+      <button id="netReload">Reload</button>
+    </div>
     <div id="app"></div>
     <div class="toast" id="toast"></div>
     <div class="reel hidden" id="reel"></div>
@@ -1201,20 +1459,44 @@
         }
         return s;
       }
+      // Every request gives up after a few seconds. A phone waking from sleep can be
+      // left with a request that never finishes, and whatever waits on it (the
+      // refresh loop, the next move) would wait forever.
+      const NET_TIMEOUT_MS = 8e3,
+        inFlight = new Set();
+      async function net(url, options) {
+        const call = { ctl: window.AbortController ? new AbortController() : null, at: Date.now() },
+          timer = setTimeout(() => call.ctl && call.ctl.abort(), NET_TIMEOUT_MS);
+        inFlight.add(call);
+        try {
+          const res = await fetch(
+              url,
+              call.ctl ? { ...options, signal: call.ctl.signal } : options,
+            ),
+            text = await res.text();
+          return { ok: res.ok, status: res.status, json: () => JSON.parse(text) };
+        } finally {
+          (clearTimeout(timer), inFlight.delete(call));
+        }
+      }
+      // Back from the background: give up on requests caught mid-flight.
+      function dropStaleRequests() {
+        for (const call of inFlight) call.ctl && Date.now() - call.at > 3e3 && call.ctl.abort();
+      }
       const sbHeaders = {
         apikey: SB_KEY,
         Authorization: "Bearer " + SB_KEY,
         "Content-Type": "application/json",
       };
       async function sbGet(e) {
-        const t = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&select=state,version`, {
+        const t = await net(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&select=state,version`, {
           headers: sbHeaders,
         });
         if (!t.ok) throw new Error("network");
         return (await t.json())[0] || null;
       }
       async function sbCreate(e, t) {
-        const n = await fetch(`${SB_URL}/rest/v1/${TABLE}`, {
+        const n = await net(`${SB_URL}/rest/v1/${TABLE}`, {
           method: "POST",
           headers: { ...sbHeaders, Prefer: "return=representation" },
           body: JSON.stringify({ code: e, state: t, version: 1 }),
@@ -1223,7 +1505,7 @@
         return (await n.json())[0];
       }
       async function sbCommit(e, t, n) {
-        const o = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&version=eq.${t}`, {
+        const o = await net(`${SB_URL}/rest/v1/${TABLE}?code=eq.${e}&version=eq.${t}`, {
           method: "PATCH",
           headers: { ...sbHeaders, Prefer: "return=representation" },
           body: JSON.stringify({ state: n, version: t + 1, updated_at: new Date().toISOString() }),
@@ -1232,7 +1514,7 @@
         return (await o.json()).length > 0;
       }
       async function sbGetMany(codes) {
-        const res = await fetch(
+        const res = await net(
           `${SB_URL}/rest/v1/${TABLE}?code=in.(${codes.join(",")})&select=code,state,version`,
           { headers: sbHeaders },
         );
@@ -1244,7 +1526,7 @@
       // True only if the row was really removed. The table's access rules may not let
       // the app delete rows, in which case the request succeeds and removes nothing.
       async function sbDelete(code) {
-        const res = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
+        const res = await net(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
           method: "DELETE",
           headers: { ...sbHeaders, Prefer: "return=representation" },
         });
@@ -1256,7 +1538,7 @@
       // app treats as deleted. Not conditional on the version, so a move made at the
       // same moment cannot keep the game alive.
       async function sbMarkDeleted(code, room, player) {
-        const res = await fetch(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
+        const res = await net(`${SB_URL}/rest/v1/${TABLE}?code=eq.${code}`, {
           method: "PATCH",
           headers: sbHeaders,
           body: JSON.stringify({
@@ -1454,9 +1736,30 @@
           last: null,
           log: [],
           turns: 0,
+          ...(prev && TIMER_CHOICES.includes(prev.turnMs) ? { turnMs: prev.turnMs } : {}),
         };
       }
-      const TURN_MS = 6e4;
+      // How long a turn lasts. Each game carries its own choice; a game begun
+      // before there was a choice uses the default.
+      const TIMER_CHOICES = [3e4, 6e4, 9e4, 12e4],
+        TURN_MS = 6e4;
+      function turnLimit(state) {
+        return state && TIMER_CHOICES.includes(state.turnMs) ? state.turnMs : TURN_MS;
+      }
+      function timerLabel(ms) {
+        return 3e4 === ms ? "30 sec" : 6e4 === ms ? "1 min" : 9e4 === ms ? "1 min 30" : "2 min";
+      }
+      // The choice last made on this device, offered first for the next new game.
+      function preferredTimer() {
+        const saved = +localStorage.getItem("rmk_timer");
+        return TIMER_CHOICES.includes(saved) ? saved : TURN_MS;
+      }
+      function timerButtons(current) {
+        return TIMER_CHOICES.map(
+          (ms) =>
+            `<button data-ms="${ms}"${ms === current ? ' class="on"' : ""}>${timerLabel(ms)}</button>`,
+        ).join("");
+      }
       // Fit mode (the default) shrinks tiles so the whole table and rack stay on
       // screen; big mode keeps them full size and scrolls instead.
       const TILE_MAX = 40,
@@ -1499,10 +1802,10 @@
         return credit && credit.turn === state.turnStart ? credit.ms : 0;
       }
       function turnRemaining() {
-        if (!clockRunning()) return TURN_MS;
+        if (!clockRunning()) return turnLimit(committed);
         const start = committed && committed.turnStart ? committed.turnStart : Date.now(),
           now = committed && committed.paused ? committed.paused.at : Date.now();
-        return Math.max(0, TURN_MS - (now - start - pauseCredit(committed)));
+        return Math.max(0, turnLimit(committed) - (now - start - pauseCredit(committed)));
       }
       // With several games going, a turn can arrive while its player is in another
       // game. So their clock starts when they first see the turn, not when the
@@ -1563,6 +1866,14 @@
       }
       function render() {
         toastEl.classList.toggle("low", "game" !== screen);
+        // A gold frame around the whole screen while it is this player's turn.
+        const mine =
+          "game" === screen && !!session && !!committed && isMyTurn() && !committed.paused;
+        document.body.classList.toggle("my-turn", mine);
+        if (!mine) {
+          const splash = document.querySelector(".turn-splash");
+          splash && splash.remove();
+        }
         return "lobby" === screen
           ? renderLobby()
           : "create" === screen
@@ -1655,6 +1966,7 @@
     <button class="btn ghost" id="goJoin">Join with code</button>
     ${alertsHTML()}
     ${games.length ? "" : '<div class="note">Two phones, one table. Create a game, send the code, and play in real time.</div>'}
+    <div class="lobby-foot"><button class="alerts-link" id="reloadBtn">Reload</button><span>Voice: HTS Voice &ldquo;Mei&rdquo;, MMDAgent Project Team, CC BY 3.0</span></div>
   </div>`),
           games.length && (document.getElementById("gamesList").scrollTop = scroll),
           app.querySelectorAll(".game-row").forEach((row) => {
@@ -1669,11 +1981,20 @@
           (document.getElementById("goJoin").onclick = () => {
             ((screen = "join"), render());
           }),
+          (document.getElementById("reloadBtn").onclick = () => location.reload()),
           bindAlerts());
       }
       function renderNameForm(e) {
         const lastGame = readGames()[0];
-        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off" value="${lastGame && lastGame.name ? esc(lastGame.name) : ""}">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
+        ((app.innerHTML = `<div class="lobby">\n    <div class="wordmark">${"create" === e ? "New game" : "Join game"}</div>\n    <input class="field" id="nameIn" placeholder="Your name" maxlength="14" autocomplete="off" value="${lastGame && lastGame.name ? esc(lastGame.name) : ""}">\n    ${"join" === e ? '<input class="field code-input" id="codeIn" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters">' : ""}\n    ${"create" === e ? `<div class="timer-pick"><span>Turn timer</span><div class="seg" id="timerPick">${timerButtons(preferredTimer())}</div></div>` : ""}\n    <button class="btn" id="goBtn">${"create" === e ? "Create room" : "Join room"}</button>\n    <button class="btn ghost" id="backBtn">Back</button>\n  </div>`),
+          app.querySelectorAll("#timerPick button").forEach((b) => {
+            b.onclick = () => {
+              (app
+                .querySelectorAll("#timerPick button")
+                .forEach((x) => x.classList.toggle("on", x === b)),
+                localStorage.setItem("rmk_timer", b.dataset.ms));
+            };
+          }),
           (document.getElementById("backBtn").onclick = () => {
             ((screen = "lobby"), render());
           }),
@@ -1683,7 +2004,7 @@
             ((n.disabled = !0), enableAlerts());
             try {
               "create" === e
-                ? await createRoom(t)
+                ? await createRoom(t, preferredTimer())
                 : await joinRoom(
                     t,
                     (document.getElementById("codeIn").value || "").trim().toUpperCase(),
@@ -1706,6 +2027,70 @@
       }
       function isMyTurn() {
         return committed && "playing" === committed.phase && committed.turn === session.player;
+      }
+      // The band under the header that says whose turn it is: gold and large when
+      // it is this player's, quiet when it is not. them is already escaped.
+      function turnBarHTML(state, mine, them) {
+        if ("over" === state.phase)
+          return '<div class="turn-bar over"><span class="hdr-turn">Game over</span></div>';
+        return `<div class="turn-bar ${mine ? "mine" : "theirs"}${state.paused ? " paused" : ""}"><span class="hdr-turn">${mine ? "Your turn" : them + "'s turn"}</span><button class="sound-hint${soundOn() ? " hidden" : ""}" id="soundHint"><svg width="13" height="12" viewBox="0 0 13 12" aria-hidden="true"><path d="M1 4.2h2.2L6 1.8v8.4L3.2 7.8H1z" fill="currentColor"/><path d="m8.4 4 3.4 4m0-4L8.4 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tap for sound</button><button class="turn-time" id="timerBtn" aria-label="Change the turn timer"><span id="timerEl"></span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 2.9v2.9l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button></div>`;
+      }
+      // The turn timer choice, over the game. It sits outside the game's own
+      // markup so that a redraw underneath does not close it.
+      function closeTimerCard() {
+        const old = document.getElementById("timerCard");
+        old && old.remove();
+      }
+      function openTimerCard() {
+        closeTimerCard();
+        if (!committed || "playing" !== committed.phase || committed.paused) return;
+        const el = document.createElement("div");
+        ((el.className = "overlay"),
+          (el.id = "timerCard"),
+          (el.innerHTML = `<h2>Turn timer</h2>
+      <p>How long each turn lasts, for both players. Changing it starts the current turn's clock again.</p>
+      <div class="seg tall">${timerButtons(turnLimit(committed))}</div>
+      <button class="btn ghost" id="timerCancel">Cancel</button>`),
+          document.body.appendChild(el),
+          el.querySelectorAll("[data-ms]").forEach((b) => {
+            b.onclick = () => (closeTimerCard(), actionSetTimer(+b.dataset.ms));
+          }),
+          (el.querySelector("#timerCancel").onclick = closeTimerCard));
+      }
+      // Either player can change it. The turn in progress starts its clock again,
+      // so a shorter timer can never end a turn on the spot.
+      async function actionSetTimer(ms) {
+        if (!TIMER_CHOICES.includes(ms) || ms === turnLimit(committed)) return;
+        const before = version;
+        await commitKeepingMove((state) => {
+          ((state.turnMs = ms), (state.turnStart = Date.now()), delete state.turnPause);
+        }, !0);
+        session &&
+          version > before &&
+          turnLimit(committed) === ms &&
+          (localStorage.setItem("rmk_timer", String(ms)),
+          toast("Turn timer set to " + timerLabel(ms) + "."));
+      }
+      // Starts the round in progress over with a fresh deal. The series score is
+      // kept and the thrown-away round does not count.
+      async function actionRestartGame() {
+        const state = committed,
+          them = oppName(session, state);
+        if (!state || "playing" !== state.phase) return;
+        if (
+          !confirm(
+            `Start this game over with a fresh deal? The round in progress is thrown away for you and ${them}.`,
+          )
+        )
+          return;
+        // Whoever went first this round goes first again.
+        const first = (state.turns || 0) % 2 ? 3 - state.turn : state.turn,
+          before = version;
+        await commitState({
+          ...newGameState(state.names, first, state),
+          restart: { by: session.player, at: Date.now() },
+        });
+        session && version > before && ((rackOrder = []), render(), toast("Game restarted."));
       }
       function renderGame() {
         const e = session.player,
@@ -1765,7 +2150,7 @@
             n.last && "played" === n.last.kind
               ? n.last.tiles.map((e) => tileHTML(e, { small: !0 })).join("")
               : "";
-        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n          <button class="del-link" id="deleteBtn">Delete</button>\n        </div>\n        <div class="hdr-turn ${o ? "" : "theirs"}">${"over" === n.phase ? "Game over" : (o ? "Your turn" : s + "'s turn") + ' &middot; <span id="timerEl"></span>'}</div>\n      </div>\n      <div class="hdr-mid">\n        <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${alertsStripHTML()}\n    ${h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
+        ((app.innerHTML = `\n    <header>\n      <div class="hdr-left">\n        <div class="hdr-room">\n          <button class="back-link" id="backBtn" aria-label="All games"><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M5.5 1.5 1.5 5.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${session.code}<span class="badge hidden" id="gamesBadge"></span></button>\n        </div>\n        <div class="hdr-acts">${"playing" === n.phase && !n.paused ? '<button class="act-link" id="restartBtn">Restart</button>' : ""}<button class="del-link" id="deleteBtn">Delete</button></div>\n      </div>\n      <div class="hdr-mid">\n        <button class="zoom-btn" id="zoomBtn" aria-label="Tile size">${bigTiles ? "&#8854;" : "&#8853;"}</button>\n        ${"playing" === n.phase ? '<button class="zoom-btn" id="pauseBtn" aria-label="Pause game"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h3v12H1zM8 1h3v12H8z" fill="currentColor"/></svg></button>' : ""}\n      </div>\n      <div class="hdr-right">${info}</div>\n    </header>\n    ${turnBarHTML(n, o, s)}\n    ${alertsStripHTML()}\n    ${h ? `<div class="last-banner">${esc(h)}${w}</div>` : ""}\n    <div class="table-area" id="tableArea">${p}</div>\n    <div class="action-bar">${f}</div>\n    <div class="rack">\n      <div class="rack-head">\n        <div class="rack-label">Your rack &middot; ${r.rack.length}</div>\n        <div class="sort-btns">\n          <button class="sort-btn" id="sortRun">789</button>\n          <button class="sort-btn" id="sortGrp">777</button>\n        </div>\n      </div>\n      <div class="rack-tiles" id="rackTiles">\n        ${rackOrder.map((e) => tileHTML(e, { loc: "rack" })).join("")}\n      </div>\n    </div>\n    ${card}\n  `),
           bindGameEvents());
         const b = document.getElementById("tableArea"),
           y = document.getElementById("rackTiles");
@@ -1886,6 +2271,8 @@
           e("backBtn") && (e("backBtn").onclick = goLobby),
           e("lobbyBtn") && (e("lobbyBtn").onclick = goLobby),
           e("deleteBtn") && (e("deleteBtn").onclick = actionDeleteGame),
+          e("restartBtn") && (e("restartBtn").onclick = actionRestartGame),
+          e("timerBtn") && (e("timerBtn").onclick = openTimerCard),
           bindAlerts(),
           e("zoomBtn") &&
             (e("zoomBtn").onclick = () => {
@@ -2214,7 +2601,8 @@
       }
       // Saves a change that is not a move (pause, resume) and leaves any unfinished
       // move on the table as it is. change returns false to call it off.
-      async function commitKeepingMove(change) {
+      // quiet: not worth an alert on a phone that has the game closed.
+      async function commitKeepingMove(change, quiet) {
         const code = session.code;
         try {
           await clockPending;
@@ -2224,7 +2612,7 @@
           if (!1 === change(next)) return;
           const me = session.player;
           if (!(await sbCommit(code, base, next))) return void (await pollOnce());
-          pushNotify(code, me, base + 1);
+          quiet || pushNotify(code, me, base + 1);
           if (!session || session.code !== code) return;
           version === base && (setCommitted(next, base + 1), render());
         } catch (e) {
@@ -2278,9 +2666,9 @@
         for (let n = 0; n < 4; n++) t += e[Math.floor(23 * Math.random())];
         return t;
       }
-      async function createRoom(name) {
+      async function createRoom(name, turnMs) {
         const code = genCode(),
-          state = { phase: "waiting", names: { 1: name, 2: null } };
+          state = { phase: "waiting", names: { 1: name, 2: null }, turnMs: turnMs || TURN_MS };
         await sbCreate(code, state);
         const entry = { code, player: 1, name };
         (addGame(entry), showGame(entry, { state, version: 1 }));
@@ -2299,7 +2687,8 @@
           else if (names[1] === name) entry = { code, player: 1, name };
           else throw new Error("That game already has two players.");
         } else {
-          const state = newGameState({ 1: room.state.names[1], 2: name }, 1, null);
+          // The waiting room carries the timer its creator chose.
+          const state = newGameState({ 1: room.state.names[1], 2: name }, 1, room.state);
           if (!(await sbCommit(code, room.version, state)))
             throw new Error("Someone beat you to it — try again.");
           pushNotify(code, 2, room.version + 1);
@@ -2320,9 +2709,15 @@
           (sel = { from: null, ids: [] }),
           (screen = "waiting" === committed.phase ? "waiting" : "game"),
           setActive(entry.code),
-          render(),
-          startClockIfNeeded(),
-          maybePlayReel());
+          render());
+        // A turn this player has not looked at yet is announced as it opens.
+        "game" === screen &&
+          isMyTurn() &&
+          !committed.paused &&
+          session.seenTurn !== committed.turnStart &&
+          toldTurn[entry.code] !== committed.turnStart &&
+          ((toldTurn[entry.code] = committed.turnStart), turnCue(), turnSplash());
+        (startClockIfNeeded(), maybePlayReel());
       }
       async function openGame(code) {
         const entry = findGame(code);
@@ -2343,6 +2738,7 @@
             turnStart: committed ? committed.turnStart : null,
           }),
           closeReel(),
+          closeTimerCard(),
           (session = null),
           (committed = null),
           (work = null),
@@ -2395,6 +2791,15 @@
       // Refreshes every game on this device in one request: the open game is
       // redrawn, the others update the lobby list and announce when they need
       // this player.
+      // A bar across the top once the game has been out of reach for a while, with
+      // a way to reload: a game saved to the Home Screen has no browser buttons.
+      let lastReached = Date.now();
+      function netHealth(ok) {
+        ok && (lastReached = Date.now());
+        const bar = document.getElementById("netBar");
+        bar &&
+          bar.classList.toggle("hidden", ok || document.hidden || Date.now() - lastReached < 1e4);
+      }
       let pollBusy = !1;
       async function pollOnce(force) {
         if (pollBusy && !force) return;
@@ -2408,8 +2813,9 @@
           try {
             rows = await sbGetMany(codes);
           } catch (e) {
-            return;
+            return void netHealth(!1);
           }
+          netHealth(!0);
           const byCode = {};
           for (const row of rows) byCode[row.code] = row;
           let changed = !1;
@@ -2458,14 +2864,23 @@
         if (!(row.version > version || force)) return;
         const wasMyTurn = isMyTurn(),
           wasOver = committed && "over" === committed.phase,
-          wasPaused = !(!committed || !committed.paused);
+          wasPaused = !(!committed || !committed.paused),
+          wasPlaying = committed && "playing" === committed.phase,
+          wasLimit = turnLimit(committed),
+          wasDeal = restartStamp(committed),
+          redealt = wasPlaying && !!restartStamp(row.state) && restartStamp(row.state) !== wasDeal;
         (setCommitted(row.state, row.version),
-          (!force && wasMyTurn) ||
+          (!force && wasMyTurn && !redealt) ||
             ((work = null), (snapshot = null), (sel = { from: null, ids: [] })));
+        redealt && ((rackOrder = []), closeTimerCard());
         const pause = committed.paused,
           them = oppName(session, committed);
         if ("waiting" !== committed.phase && "waiting" === screen)
           ((screen = "game"), notifyTurn("Game on — your opponent joined.", isMyTurn()));
+        else if (redealt && "playing" === committed.phase)
+          notifyTurn(`${them} restarted the game.` + (isMyTurn() ? " Your turn." : ""), isMyTurn());
+        else if (wasPlaying && "playing" === committed.phase && wasLimit !== turnLimit(committed))
+          notifyTurn(`${them} set the turn timer to ${timerLabel(turnLimit(committed))}.`);
         else if (!wasPaused && pause)
           pause.by !== session.player && notifyTurn(`${them} paused the game.`);
         else if (wasPaused && !pause && "playing" === committed.phase)
@@ -2483,6 +2898,10 @@
           celebrating ||
           notifyTurn(outcomeText(committed, session.player, them));
       }
+      // When the round in progress was dealt again, or 0 if it never was.
+      function restartStamp(state) {
+        return (state && state.restart && state.restart.at) || 0;
+      }
       // Tell the player about a change in a game that is not on screen.
       function announce(entry, before, after) {
         const them = oppName(entry, after),
@@ -2491,19 +2910,25 @@
           tell = (text, myTurn) => notifyTurn(text, myTurn, code);
         "waiting" === before.phase && "waiting" !== after.phase
           ? tell(`${them} joined game ${code}` + (mine ? " — your turn" : "."), mine)
-          : "over" === after.phase && "over" !== before.phase
-            ? tell(
-                after.winner === entry.player
-                  ? `You won vs ${them}!`
-                  : after.winner
-                    ? `${them} won.`
-                    : `Draw vs ${them}.`,
-              )
-            : !before.paused && after.paused
-              ? after.paused.by !== entry.player && tell(`${them} paused game ${code}.`)
-              : before.paused && !after.paused
-                ? tell(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""), mine)
-                : mine && !myTurnIn(entry, before) && tell(`Your turn vs ${them}`, !0);
+          : "playing" === before.phase &&
+              "playing" === after.phase &&
+              restartStamp(after) &&
+              restartStamp(after) !== restartStamp(before)
+            ? (delete uiStash[code],
+              tell(`${them} restarted game ${code}.` + (mine ? " Your turn." : ""), mine))
+            : "over" === after.phase && "over" !== before.phase
+              ? tell(
+                  after.winner === entry.player
+                    ? `You won vs ${them}!`
+                    : after.winner
+                      ? `${them} won.`
+                      : `Draw vs ${them}.`,
+                )
+              : !before.paused && after.paused
+                ? after.paused.by !== entry.player && tell(`${them} paused game ${code}.`)
+                : before.paused && !after.paused
+                  ? tell(`${them} resumed game ${code}.` + (mine ? " Your turn." : ""), mine)
+                  : mine && !myTurnIn(entry, before) && tell(`Your turn vs ${them}`, !0);
       }
       // ---- The win celebration: a short reel of scenes played over the finished game.
 
@@ -2802,7 +3227,7 @@
       // no permission round trip first, and finished even if the page closes.
       async function pushCall(body) {
         try {
-          const res = await fetch(PUSH_URL, {
+          const res = await net(PUSH_URL, {
             method: "POST",
             body: JSON.stringify(body),
             keepalive: !0,
@@ -3094,7 +3519,7 @@
         }
         return rest[0] || all[0] || null;
       }
-      function sayYourTurn() {
+      function deviceSayYourTurn() {
         try {
           if (!("speechSynthesis" in window)) return;
           const synth = window.speechSynthesis,
@@ -3109,13 +3534,63 @@
             synth.speak(turnVoice));
         } catch (e) {}
       }
+      // The recorded voice, or the phone's own if the recording is not ready.
+      function sayYourTurn() {
+        if (playVoice("turn")) return;
+        if (!voiceLoading) return deviceSayYourTurn();
+        // The recording is still arriving (the first tap only just asked for it).
+        let done = !1;
+        const finish = () => {
+          done || ((done = !0), playVoice("turn") || deviceSayYourTurn());
+        };
+        (voiceLoading.then(finish), setTimeout(finish, 1500));
+      }
+      // "Your turn", chime and voice. A phone that cannot make sound at that
+      // moment (not tapped yet, or in the background) owes it, and pays as soon
+      // as it can if the turn is still waiting.
+      let owedTurn = 0;
+      function turnCue() {
+        if (!soundOn()) return (chime(), void (owedTurn = Date.now()));
+        ((owedTurn = 0), chime(), setTimeout(sayYourTurn, 450));
+      }
+      function anyTurnMine() {
+        return session
+          ? isMyTurn()
+          : readGames().some((g) => rooms[g.code] && myTurnIn(g, rooms[g.code].state));
+      }
+      function payOwedTurn() {
+        if (!owedTurn || !soundOn()) return;
+        const recent = Date.now() - owedTurn < 2e4;
+        ((owedTurn = 0), recent && anyTurnMine() && (chime(), setTimeout(sayYourTurn, 450)));
+      }
+      // A card in the middle of the screen for a moment: the turn just arrived.
+      function turnSplash() {
+        if (document.hidden) return;
+        const old = document.querySelector(".turn-splash");
+        old && old.remove();
+        const el = document.createElement("div");
+        ((el.className = "turn-splash"),
+          (el.innerHTML = "<span>YOUR TURN</span>"),
+          document.body.appendChild(el),
+          setTimeout(() => el.remove(), 1700));
+      }
+      // The turn each game's player has already been told about, so opening the
+      // game does not announce it a second time.
+      const toldTurn = {};
       // myTurn: the news is that it is now this player's turn, which is also said
-      // out loud.
+      // out loud and flashed on screen.
       // code names the game the news is about when it is not the one on screen.
       function notifyTurn(e, myTurn, code) {
-        (toast(e, 4500, !0), chime(), myTurn && setTimeout(sayYourTurn, 450));
+        const open = !code || (session && session.code === code),
+          state = open ? committed : rooms[code] && rooms[code].state;
+        toast(e, 4500, !0);
+        myTurn
+          ? (state && (toldTurn[code || session.code] = state.turnStart),
+            turnCue(),
+            open && turnSplash())
+          : chime();
         try {
-          navigator.vibrate && navigator.vibrate(200);
+          navigator.vibrate && navigator.vibrate(myTurn ? [200, 100, 200] : 200);
         } catch (e) {}
         document.hidden && showAway(e, code || (session && session.code));
       }
@@ -3137,8 +3612,10 @@
             if ("game" !== screen || !committed || "playing" !== committed.phase) return;
             if (committed.paused) return void updateTimerDisplay();
             (startClockIfNeeded(), updateTimerDisplay());
-            if (!isMyTurn() || !clockRunning()) return;
-            speakCountdown(Math.ceil(turnRemaining() / 1e3));
+            if (!clockRunning()) return;
+            // Both players hear the last ten seconds of every turn.
+            document.hidden || speakCountdown(Math.ceil(turnRemaining() / 1e3), isMyTurn());
+            if (!isMyTurn()) return;
             const turnKey = session.code + ":" + version;
             turnRemaining() <= 0 &&
               expiredForTurn !== turnKey &&
@@ -3150,30 +3627,98 @@
       }
       let lastSpoken = -1,
         spokenNow = null;
-      function speakCountdown(e) {
+      function deviceSayNumber(e) {
+        try {
+          if ("speechSynthesis" in window) {
+            const synth = window.speechSynthesis;
+            // Only cut off a number that is still being spoken: cancelling an idle
+            // voice makes some phones drop the next number.
+            (synth.speaking || synth.pending) && synth.cancel();
+            synth.paused && synth.resume();
+            // Kept in a variable so the browser cannot drop it before it is spoken.
+            spokenNow = new SpeechSynthesisUtterance(String(e));
+            ((spokenNow.rate = 1.15), synth.speak(spokenNow));
+          }
+        } catch (e) {}
+      }
+      // mine: it is this player's own clock running out, so the phone buzzes too.
+      function speakCountdown(e, mine) {
         if (e > 10 || e < 1) e > 10 && (lastSpoken = -1);
         else if (e !== lastSpoken) {
           lastSpoken = e;
+          playVoice(String(e)) || deviceSayNumber(e);
           try {
-            if ("speechSynthesis" in window) {
-              const synth = window.speechSynthesis;
-              // Only cut off a number that is still being spoken: cancelling an idle
-              // voice makes some phones drop the next number.
-              (synth.speaking || synth.pending) && synth.cancel();
-              synth.paused && synth.resume();
-              // Kept in a variable so the browser cannot drop it before it is spoken.
-              spokenNow = new SpeechSynthesisUtterance(String(e));
-              ((spokenNow.rate = 1.15), synth.speak(spokenNow));
-            }
-          } catch (e) {}
-          try {
-            navigator.vibrate && navigator.vibrate(80);
+            mine && navigator.vibrate && navigator.vibrate(80);
           } catch (e) {}
         }
       }
-      // Sounds are short notes made on the spot. Nothing plays until a tap has
-      // switched sound on (see unlockSound).
+      // Sounds are short notes made on the spot, plus a recorded voice. Nothing
+      // plays until a tap has switched sound on (see unlockSound).
       let audioCtx = null;
+      function soundOn() {
+        return !!audioCtx && "running" === audioCtx.state;
+      }
+      // The "tap for sound" note in the game goes once sound is on.
+      function soundChanged() {
+        const hint = document.getElementById("soundHint");
+        (hint && hint.classList.toggle("hidden", soundOn()), payOwedTurn());
+      }
+      // The voice: one sound file holding "your turn" and the countdown, and where
+      // each clip starts and how long it runs, in seconds. Made by
+      // tools/make-voice.py.
+      const VOICE_FILE = "/voice.mp3",
+        VOICE_CUES = {
+          turn: [0.1, 1.077],
+          10: [1.407, 0.319],
+          9: [1.956, 0.378],
+          8: [2.564, 0.497],
+          7: [3.291, 0.48],
+          6: [4.001, 0.715],
+          5: [4.945, 0.438],
+          4: [5.614, 0.379],
+          3: [6.223, 0.494],
+          2: [6.948, 0.396],
+          1: [7.574, 0.316],
+        };
+      let voiceBuf = null,
+        voiceLoading = null;
+      function loadVoice() {
+        if (voiceBuf || voiceLoading || !audioCtx) return;
+        voiceLoading = fetch(VOICE_FILE)
+          .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error("no voice"))))
+          .then(
+            (bytes) =>
+              new Promise((done, fail) => {
+                // Older iPhones only take the callback form.
+                const p = audioCtx.decodeAudioData(bytes, done, fail);
+                p && p.catch && p.catch(fail);
+              }),
+          )
+          .then((buf) => {
+            voiceBuf = buf;
+          })
+          .catch(() => {})
+          .finally(() => {
+            voiceLoading = null;
+          });
+      }
+      // Plays one clip. False if it cannot be played right now, so the caller can
+      // fall back to the phone's own voice.
+      function playVoice(name) {
+        try {
+          const cue = VOICE_CUES[name];
+          if (!cue || !voiceBuf || !soundOn()) return !1;
+          const src = audioCtx.createBufferSource();
+          return (
+            (src.buffer = voiceBuf),
+            src.connect(audioCtx.destination),
+            src.start(audioCtx.currentTime + 0.02, cue[0], cue[1]),
+            !0
+          );
+        } catch (e) {
+          return !1;
+        }
+      }
       function tone(freq, delay, length, volume, type) {
         try {
           if (!audioCtx) return;
@@ -3215,11 +3760,26 @@
         try {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (!Ctx) return;
-          (audioCtx || (audioCtx = new Ctx()), "running" !== audioCtx.state && audioCtx.resume());
+          audioCtx || ((audioCtx = new Ctx()), (audioCtx.onstatechange = soundChanged));
+          const waking = "running" !== audioCtx.state && audioCtx.resume();
+          waking && waking.then && waking.then(soundChanged, () => {});
           const blip = audioCtx.createBufferSource();
           ((blip.buffer = audioCtx.createBuffer(1, 1, 22050)),
             blip.connect(audioCtx.destination),
-            blip.start(0));
+            blip.start(0),
+            loadVoice(),
+            soundChanged());
+        } catch (e) {}
+      }
+      // Back on screen: phones put sound to sleep in the background. Wake it if
+      // the phone allows that without a tap; otherwise the next tap does.
+      function wakeSound() {
+        try {
+          owedTurn && (owedTurn = Date.now());
+          if (!audioCtx) return;
+          const waking = "running" !== audioCtx.state && audioCtx.resume();
+          waking && waking.then && waking.then(soundChanged, () => {});
+          soundChanged();
         } catch (e) {}
       }
       // Phones only let a page speak once the player has tapped it, and iPhones only
@@ -3227,7 +3787,7 @@
       // so the first tap says a silent nothing to unlock the voice for later.
       let voicePrimed = !1;
       function primeVoice() {
-        if (voicePrimed) return;
+        if (voicePrimed && soundOn()) return;
         ((voicePrimed = !0), unlockSound());
         try {
           if ("speechSynthesis" in window) {
@@ -3246,7 +3806,12 @@
           "game" === screen && fitTiles();
         }));
       function startPolling() {
-        (stopPolling(), (pollTimer = setInterval(() => pollOnce(), 1500)), startTicking());
+        (stopPolling(),
+          (pollTimer = setInterval(() => {
+            // Also while a refresh is still waiting for its answer.
+            (pollOnce(), readGames().length && Date.now() - lastReached >= 1e4 && netHealth(!1));
+          }, 1500)),
+          startTicking());
       }
       function stopPolling() {
         (pollTimer && clearInterval(pollTimer), (pollTimer = null), stopTicking());
@@ -3269,9 +3834,23 @@
               ? (m.code && (pushed[m.code] = Math.max(pushed[m.code] || 0, m.v || 0)), pollOnce())
               : "rmk-open" === m.type && m.code && openFromAlert(m.code);
           }));
-      (document.addEventListener("visibilitychange", () => {
-        document.hidden || (clearAway(), pollOnce(), pushSync());
-      }),
+      // Back on screen after being away, or restored from the browser's memory.
+      // Nothing that was in flight when the page went to sleep is trusted: timers
+      // are restarted, stuck requests dropped, and the games read again.
+      function wake() {
+        if (document.hidden) return;
+        ((lastReached = Date.now()),
+          dropStaleRequests(),
+          startPolling(),
+          clearAway(),
+          wakeSound(),
+          setTimeout(pollOnce, 60),
+          pushSync());
+        "game" === screen && committed && (fitTiles(), updateTimerDisplay());
+      }
+      (document.addEventListener("visibilitychange", wake),
+        window.addEventListener("pageshow", (event) => event.persisted && wake()),
+        (document.getElementById("netReload").onclick = () => location.reload()),
         (async function () {
           startPolling();
           // ?game=CODE opens the game an alert was about; ?games= hands games over.
@@ -3280,14 +3859,16 @@
           (importGames(params.get("games")),
             (wanted || params.get("games")) && history.replaceState(null, "", location.pathname));
           const active = wanted && findGame(wanted) ? wanted : localStorage.getItem(ACTIVE_KEY);
-          if (active && findGame(active))
+          if (active && findGame(active)) {
+            // Something on screen straight away, however slow the network is.
+            app.innerHTML = `<div class="lobby"><div class="wordmark">Rummikub</div><div class="note pulse">Opening game ${esc(active)}…</div></div>`;
             try {
               await openGame(active);
             } catch (e) {
-              // Offline: show the lobby; the game stays in the list.
-              render();
+              // Out of reach: show the games list; the game stays in it.
+              (render(), toast("Can't reach the game yet. Check your connection.", 4000));
             }
-          else render();
+          } else render();
           pollOnce();
         })());
     </script>
